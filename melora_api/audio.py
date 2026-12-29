@@ -176,3 +176,33 @@ def reduce_stationary_noise(
         "source_modified": False,
         "caution": "Noise profile must contain noise only; listen for musical-noise artefacts.",
     }
+
+
+def diagnose_audio(analysis: AudioAnalysis) -> list[dict]:
+    """Return transparent measurement-based flags, not subjective quality judgements."""
+    findings: list[dict] = []
+    if analysis.clipped_sample_fraction > 0.0001:
+        findings.append({
+            "code": "possible_clipping",
+            "severity": "warning",
+            "message": "Samples are at or near digital full scale; inspect for clipping.",
+        })
+    if abs(analysis.dc_offset) > 0.01:
+        findings.append({
+            "code": "dc_offset",
+            "severity": "warning",
+            "message": "A measurable DC offset is present; review before processing.",
+        })
+    if analysis.stereo_correlation is not None and analysis.stereo_correlation < -0.2:
+        findings.append({
+            "code": "possible_stereo_phase_issue",
+            "severity": "warning",
+            "message": "Left and right channels are negatively correlated; check mono compatibility.",
+        })
+    if analysis.rms_dbfs < -60.0:
+        findings.append({
+            "code": "very_low_average_level",
+            "severity": "info",
+            "message": "Average signal level is very low; check gain staging and recording quality.",
+        })
+    return findings
