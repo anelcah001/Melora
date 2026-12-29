@@ -2,60 +2,55 @@
 
 **Where every sound finds its beauty.**
 
-Melora is an independent, music-focused audio restoration platform. Its guiding principle is preservation first: improve recordings while respecting the musical character, performance, transients, ambience, and dynamics that make them unique.
+Melora is an independent, music-focused audio restoration platform built around preservation first: improve recordings while respecting musical character, performance, transients, ambience, and dynamics.
 
-## Product principles
+## Current engine capabilities
 
-- Keep the uploaded original untouched.
-- Diagnose before processing and explain what was measured.
-- Make restoration intensity adjustable and provide honest results.
-- Never claim to reconstruct audio information that was not captured.
-- Keep processing modules replaceable and the system portable.
+- WAV, FLAC, OGG and AIFF input.
+- Basic technical analysis: duration, sample rate, channels, peak, RMS and clipping estimate.
+- Conservative peak normalization to a new 24-bit PCM WAV.
+- Experimental stationary-noise reduction using a soft STFT spectral gate and an explicitly supplied initial noise-only profile.
 
-## Current engine milestone
+**The noise reducer is a conventional DSP baseline, not an AI model.** It is intended for relatively stationary noise and may create musical-noise artefacts. The selected profile segment must contain noise only, not wanted music. Always audition the result and compare it with the untouched original.
 
-This repository begins with a deliberately modest, testable audio-engine foundation:
+## API
 
-- WAV upload and basic technical analysis.
-- Peak, RMS, duration, sample-rate, channel and clipping estimates.
-- A conservative peak-normalization operation that writes a new WAV file.
-- Explicit distinction between level adjustment and AI restoration.
+- `GET /health`
+- `POST /v1/analyze`
+- `POST /v1/restore/level?target_peak_dbfs=-1`
+- `POST /v1/restore/noise?noise_profile_seconds=0.5&reduction_db=8`
 
-**Important:** peak normalization is not denoising, declipping, source separation, mastering, or generative restoration. Those capabilities will be added as separately tested processing modules.
+All processing writes a separate output file. The source upload is not modified. Uploads are currently limited to 50 MB.
 
-## Development
+## Local development
 
-Python 3.11 or newer is recommended.
+Python 3.11+:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 uvicorn melora_api.main:app --reload
-```
-
-OpenAPI documentation is available at `/docs`.
-
-Run tests:
-
-```bash
 pytest
 ```
 
-## API
+Interactive API docs: `/docs`.
 
-- `GET /health` — service status.
-- `POST /v1/analyze` — analyze an uploaded audio file.
-- `POST /v1/restore/level` — create a new WAV with conservative peak normalization.
+## Engineering principles
 
-## Safety and file handling
+- Preserve the original; never overwrite it.
+- Report what the engine actually did, not what the user hopes it did.
+- Keep algorithms modular and replaceable.
+- Validate quality with objective regression tests and listening tests.
+- Audit licenses for code, model implementations, weights and datasets independently.
+- Before production: add authenticated private storage, quotas, retention controls, malware scanning, observability and deployment hardening.
 
-The API validates supported input types and size limits, uses temporary processing files, and never overwrites the uploaded source. Production deployment still requires authentication, private object storage, malware scanning, quotas, retention controls, and a reviewed licensing/model policy.
+## Roadmap
 
-## Architecture direction
+1. Validate and benchmark this DSP baseline across real music and recordings.
+2. Add listening-based A/B comparison and restoration reports.
+3. Add transient-aware declipping research and music-aware denoising.
+4. Evaluate stem separation and instrument-aware models, including license and compute costs.
+5. Build mastering and video-audio workflows only after core restoration quality is demonstrated.
 
-The engine is organized around replaceable processing components. Future denoising, declipping, stem separation, instrument-aware restoration, and mastering modules must pass listening tests and objective regression checks before being presented as production features.
-
-## License
-
-No open-source license has been selected yet. All rights are reserved by default until the project owner makes an explicit licensing decision.
+No open-source license has been selected; all rights are reserved by default.
