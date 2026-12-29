@@ -54,3 +54,20 @@ def test_upload_rejects_unsupported_extension() -> None:
         files={"file": ("track.mp3", b"not-audio", "audio/mpeg")},
     )
     assert response.status_code == 415
+
+
+def test_compare_endpoint_reports_metrics_without_quality_score(tmp_path: Path) -> None:
+    name_a, content_a, mime = _make_upload(tmp_path / "original.wav")
+    name_b, content_b, _ = _make_upload(tmp_path / "processed.wav")
+    response = client.post(
+        "/v1/compare",
+        files={
+            "original_file": (name_a, content_a, mime),
+            "processed_file": (name_b, content_b, mime),
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["comparison_type"] == "measured_signal_metrics"
+    assert result["quality_score"] is None
+    assert "peak_db" in result["changes"]
