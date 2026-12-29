@@ -129,7 +129,7 @@ def reduce_stationary_noise(
             profile[:, channel], fs=sample_rate, nperseg=nperseg,
             noverlap=min(noverlap, nperseg - 1), boundary="zeros",
         )
-        _, times, spectrum = stft(
+        _, _, spectrum = stft(
             data[:, channel], fs=sample_rate, nperseg=nperseg,
             noverlap=min(noverlap, nperseg - 1), boundary="zeros",
         )
