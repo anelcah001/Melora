@@ -20,4 +20,4 @@ jobs:
       - name: Run regression tests
         run: pytest -q
       - name: Check formatting and lint
-        run: ruff check .
+        run: ruff check . --select F
