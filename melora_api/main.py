@@ -108,3 +108,37 @@ async def restore_noise(
         raise _audio_error(exc) from exc
     finally:
         source.unlink(missing_ok=True)
+
+
+@app.post("/v1/compare")
+async def compare_audio(original_file: UploadFile = File(...), processed_file: UploadFile = File(...)) -> dict:
+    """Compare measured properties of two files; this is not a subjective quality score."""
+    original = await _save_upload(original_file)
+    processed = None
+    try:
+        processed = await _save_upload(processed_file)
+        before = analyze_audio(original)
+        after = analyze_audio(processed)
+        return {
+            "comparison_type": "measured_signal_metrics",
+            "quality_score": None,
+            "quality_score_note": "Melora does not infer subjective audio quality from these measurements.",
+            "original": before.__dict__,
+            "processed": after.__dict__,
+            "changes": {
+                "peak_db": after.peak_dbfs - before.peak_dbfs,
+                "rms_db": after.rms_dbfs - before.rms_dbfs,
+                "duration_seconds": after.duration_seconds - before.duration_seconds,
+                "sample_rate_hz": after.sample_rate - before.sample_rate,
+                "channels": after.channels - before.channels,
+                "clipped_sample_fraction": (
+                    after.clipped_sample_fraction - before.clipped_sample_fraction
+                ),
+            },
+        }
+    except (ValueError, RuntimeError) as exc:
+        raise _audio_error(exc) from exc
+    finally:
+        original.unlink(missing_ok=True)
+        if processed is not None:
+            processed.unlink(missing_ok=True)
