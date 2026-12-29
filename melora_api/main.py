@@ -10,14 +10,18 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from .audio import SUPPORTED_FORMATS, analyze_audio, normalize_peak
+from .audio import (
+    SUPPORTED_FORMATS,
+    analyze_audio,
+    normalize_peak,
+    reduce_stationary_noise,
+)
 
 app = FastAPI(
     title="Melora Audio Engine",
-    version="0.1.0",
+    version="0.2.0",
     description="Preservation-first audio analysis and processing API.",
 )
-
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 
@@ -37,6 +41,10 @@ async def _save_upload(upload: UploadFile) -> Path:
     return path
 
 
+def _audio_error(exc: Exception) -> HTTPException:
+    return HTTPException(status_code=422, detail=str(exc))
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "melora-audio-engine", "version": app.version}
@@ -46,31 +54,54 @@ def health() -> dict:
 async def analyze(file: UploadFile = File(...)) -> dict:
     source = await _save_upload(file)
     try:
-        result = analyze_audio(source)
-        return {"analysis": result.__dict__}
+        return {"analysis": analyze_audio(source).__dict__}
     except (ValueError, RuntimeError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise _audio_error(exc) from exc
     finally:
         source.unlink(missing_ok=True)
 
 
 @app.post("/v1/restore/level")
-async def restore_level(
-    file: UploadFile = File(...),
-    target_peak_dbfs: float = -1.0,
-):
+async def restore_level(file: UploadFile = File(...), target_peak_dbfs: float = -1.0):
     source = await _save_upload(file)
     output = Path(tempfile.gettempdir()) / f"melora-{uuid4().hex}.wav"
     try:
         report = normalize_peak(source, output, target_peak_dbfs)
         return FileResponse(
-            output,
-            media_type="audio/wav",
-            filename="melora-level-adjusted.wav",
+            output, media_type="audio/wav", filename="melora-level-adjusted.wav",
             background=BackgroundTask(output.unlink, missing_ok=True),
             headers={"X-Melora-Operation": report["operation"]},
         )
     except (ValueError, RuntimeError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        output.unlink(missing_ok=True)
+        raise _audio_error(exc) from exc
+    finally:
+        source.unlink(missing_ok=True)
+
+
+@app.post("/v1/restore/noise")
+async def restore_noise(
+    file: UploadFile = File(...),
+    noise_profile_seconds: float = 0.5,
+    reduction_db: float = 8.0,
+):
+    source = await _save_upload(file)
+    output = Path(tempfile.gettempdir()) / f"melora-{uuid4().hex}.wav"
+    try:
+        report = reduce_stationary_noise(
+            source, output, noise_profile_seconds=noise_profile_seconds,
+            reduction_db=reduction_db,
+        )
+        return FileResponse(
+            output, media_type="audio/wav", filename="melora-noise-reduced.wav",
+            background=BackgroundTask(output.unlink, missing_ok=True),
+            headers={
+                "X-Melora-Operation": report["operation"],
+                "X-Melora-Method": report["method"],
+            },
+        )
+    except (ValueError, RuntimeError) as exc:
+        output.unlink(missing_ok=True)
+        raise _audio_error(exc) from exc
     finally:
         source.unlink(missing_ok=True)
