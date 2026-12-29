@@ -1,7 +1,4 @@
-"""Audio analysis and conservative, non-destructive level processing.
-
-This module intentionally does not claim to perform AI restoration.
-"""
+"""Audio analysis and conservative, non-destructive processing."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-
+from scipy.signal import istft, stft
 
 SUPPORTED_FORMATS = {".wav", ".flac", ".ogg", ".aiff", ".aif"}
 
@@ -75,27 +72,17 @@ def normalize_peak(
     output_path: str | Path,
     target_peak_dbfs: float = -1.0,
 ) -> dict:
-    """Write a new 24-bit PCM WAV using a conservative peak gain.
-
-    This is level adjustment only. It does not repair clipping or restore
-    missing signal content. The source file is never modified.
-    """
+    """Write a new 24-bit PCM WAV; this is level adjustment, not restoration."""
     if not -12.0 <= target_peak_dbfs <= -0.1:
         raise ValueError("Target peak must be between -12.0 and -0.1 dBFS.")
-
     data, sample_rate, _ = load_audio(input_path)
     original_peak = float(np.max(np.abs(data)))
-    if original_peak == 0.0:
-        gain = 1.0
-    else:
-        target_linear = 10.0 ** (target_peak_dbfs / 20.0)
-        gain = min(target_linear / original_peak, 4.0)
-
+    target_linear = 10.0 ** (target_peak_dbfs / 20.0)
+    gain = 1.0 if original_peak == 0.0 else min(target_linear / original_peak, 4.0)
     processed = np.clip(data * gain, -1.0, 1.0)
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(destination), processed, sample_rate, format="WAV", subtype="PCM_24")
-
     return {
         "operation": "peak_normalization",
         "classification": "level_adjustment_not_ai_restoration",
@@ -105,4 +92,73 @@ def normalize_peak(
         "output_channels": int(processed.shape[1]),
         "output_subtype": "PCM_24",
         "source_modified": False,
+    }
+
+
+def reduce_stationary_noise(
+    input_path: str | Path,
+    output_path: str | Path,
+    noise_profile_seconds: float = 0.5,
+    reduction_db: float = 8.0,
+) -> dict:
+    """Apply conservative STFT spectral gating using an initial noise-only profile.
+
+    The selected profile segment must contain noise without wanted music.
+    This DSP baseline targets relatively stationary noise; it is not a
+    neural model and may produce musical-noise artefacts on complex material.
+    """
+    if not 0.1 <= noise_profile_seconds <= 5.0:
+        raise ValueError("Noise profile must be between 0.1 and 5.0 seconds.")
+    if not 0.0 <= reduction_db <= 18.0:
+        raise ValueError("Noise reduction must be between 0 and 18 dB.")
+
+    data, sample_rate, _ = load_audio(input_path)
+    profile_frames = int(noise_profile_seconds * sample_rate)
+    if profile_frames < 256 or profile_frames >= len(data):
+        raise ValueError("Audio must be longer than the selected noise profile.")
+
+    nperseg = min(2048, max(256, 2 ** int(np.floor(np.log2(len(data) // 2)))))
+    noverlap = nperseg * 3 // 4
+    profile = data[:profile_frames]
+    output_channels = []
+
+    # A bounded spectral floor prevents complete removal of frequency bins.
+    floor = 10.0 ** (-reduction_db / 20.0)
+    for channel in range(data.shape[1]):
+        _, _, profile_spec = stft(
+            profile[:, channel], fs=sample_rate, nperseg=nperseg,
+            noverlap=min(noverlap, nperseg - 1), boundary="zeros",
+        )
+        _, times, spectrum = stft(
+            data[:, channel], fs=sample_rate, nperseg=nperseg,
+            noverlap=min(noverlap, nperseg - 1), boundary="zeros",
+        )
+        noise_magnitude = np.median(np.abs(profile_spec), axis=1, keepdims=True)
+        magnitude = np.abs(spectrum)
+        # Soft attenuation avoids the harsh binary gating of a hard threshold.
+        mask = np.maximum(floor, 1.0 - (noise_magnitude / (magnitude + 1e-8)))
+        restored_spectrum = spectrum * mask
+        _, restored = istft(
+            restored_spectrum, fs=sample_rate, nperseg=nperseg,
+            noverlap=min(noverlap, nperseg - 1), boundary=True,
+        )
+        if len(restored) < len(data):
+            restored = np.pad(restored, (0, len(data) - len(restored)))
+        output_channels.append(restored[:len(data)])
+
+    processed = np.column_stack(output_channels).astype(np.float32)
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(destination), processed, sample_rate, format="WAV", subtype="PCM_24")
+    return {
+        "operation": "stationary_spectral_noise_reduction",
+        "classification": "experimental_dsp_not_ai_restoration",
+        "noise_profile_seconds": noise_profile_seconds,
+        "reduction_limit_db": reduction_db,
+        "method": "soft_stft_spectral_gate",
+        "output_sample_rate": sample_rate,
+        "output_channels": int(processed.shape[1]),
+        "output_subtype": "PCM_24",
+        "source_modified": False,
+        "caution": "Noise profile must contain noise only; listen for musical-noise artefacts.",
     }
