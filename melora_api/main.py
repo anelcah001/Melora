@@ -12,7 +12,7 @@ from starlette.background import BackgroundTask
 
 from .audio import (
     SUPPORTED_FORMATS,
-    analyze_audio,
+    analyze_audio,\n    diagnose_audio,
     normalize_peak,
     reduce_stationary_noise,
 )
@@ -54,7 +54,7 @@ def health() -> dict:
 async def analyze(file: UploadFile = File(...)) -> dict:
     source = await _save_upload(file)
     try:
-        return {"analysis": analyze_audio(source).__dict__}
+        analysis = analyze_audio(source)\n        return {"analysis": analysis.__dict__, "diagnostics": diagnose_audio(analysis)}
     except (ValueError, RuntimeError) as exc:
         raise _audio_error(exc) from exc
     finally:
