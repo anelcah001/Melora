@@ -22,6 +22,9 @@ class AudioAnalysis:
     clipped_sample_fraction: float
     format: str
     subtype: str
+    dc_offset: float
+    crest_factor_db: float
+    stereo_correlation: float | None
 
 
 def _dbfs(value: float) -> float:
@@ -54,6 +57,14 @@ def analyze_audio(path: str | Path) -> AudioAnalysis:
     rms = float(np.sqrt(np.mean(np.square(data, dtype=np.float64))))
     clipped = float(np.mean(np.abs(data) >= 0.999))
     frames = metadata["frames"]
+    dc_offset = float(np.mean(data, dtype=np.float64))
+    crest_factor_db = _dbfs(peak) - _dbfs(rms) if rms > 0.0 else 0.0
+    stereo_correlation = None
+    if data.shape[1] >= 2:
+        left = data[:, 0].astype(np.float64)
+        right = data[:, 1].astype(np.float64)
+        if np.std(left) > 0.0 and np.std(right) > 0.0:
+            stereo_correlation = float(np.corrcoef(left, right)[0, 1])
     return AudioAnalysis(
         duration_seconds=frames / sample_rate,
         sample_rate=sample_rate,
@@ -64,6 +75,9 @@ def analyze_audio(path: str | Path) -> AudioAnalysis:
         clipped_sample_fraction=clipped,
         format=metadata["format"],
         subtype=metadata["subtype"],
+        dc_offset=dc_offset,
+        crest_factor_db=crest_factor_db,
+        stereo_correlation=stereo_correlation,
     )
 
 
