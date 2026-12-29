@@ -79,3 +79,27 @@ def test_noise_reduction_rejects_profile_longer_than_audio(tmp_path: Path) -> No
         assert "longer than the selected noise profile" in str(exc)
     else:
         raise AssertionError("Expected an invalid profile to be rejected.")
+
+
+def test_analysis_reports_dc_offset_and_mono_stereo_field(tmp_path: Path) -> None:
+    source = tmp_path / "offset.wav"
+    sr = 8000
+    samples = 0.1 * np.sin(2 * np.pi * 200 * np.arange(sr) / sr) + 0.03
+    sf.write(source, samples.astype(np.float32), sr)
+    result = analyze_audio(source)
+    assert abs(result.dc_offset - 0.03) < 0.002
+    assert result.crest_factor_db > 0
+    assert result.stereo_correlation is None
+
+
+def test_analysis_reports_stereo_correlation(tmp_path: Path) -> None:
+    source = tmp_path / "stereo.wav"
+    sr = 8000
+    t = np.arange(sr) / sr
+    left = 0.2 * np.sin(2 * np.pi * 300 * t)
+    right = left.copy()
+    sf.write(source, np.column_stack([left, right]).astype(np.float32), sr)
+    result = analyze_audio(source)
+    assert result.channels == 2
+    assert result.stereo_correlation is not None
+    assert abs(result.stereo_correlation - 1.0) < 1e-5
