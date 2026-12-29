@@ -1,0 +1,56 @@
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+from fastapi.testclient import TestClient
+
+from melora_api.main import app
+
+client = TestClient(app)
+
+
+def _make_upload(path: Path) -> tuple[str, bytes, str]:
+    sr = 16000
+    rng = np.random.default_rng(19)
+    noise = rng.normal(0, 0.02, int(sr * 0.25))
+    t = np.arange(int(sr * 0.75)) / sr
+    signal = 0.15 * np.sin(2 * np.pi * 330 * t)
+    samples = np.concatenate([noise, signal + rng.normal(0, 0.02, len(t))])
+    sf.write(path, samples.astype(np.float32), sr, subtype="PCM_16")
+    return path.name, path.read_bytes(), "audio/wav"
+
+
+def test_health_endpoint() -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["service"] == "melora-audio-engine"
+
+
+def test_analyze_endpoint_accepts_wav(tmp_path: Path) -> None:
+    name, content, mime = _make_upload(tmp_path / "input.wav")
+    response = client.post("/v1/analyze", files={"file": (name, content, mime)})
+    assert response.status_code == 200
+    analysis = response.json()["analysis"]
+    assert analysis["sample_rate"] == 16000
+    assert analysis["channels"] == 1
+
+
+def test_noise_endpoint_returns_wav_and_method_disclosure(tmp_path: Path) -> None:
+    name, content, mime = _make_upload(tmp_path / "input.wav")
+    response = client.post(
+        "/v1/restore/noise?noise_profile_seconds=0.25&reduction_db=8",
+        files={"file": (name, content, mime)},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/wav")
+    assert response.headers["x-melora-method"] == "soft_stft_spectral_gate"
+    assert response.headers["x-melora-classification"] == "experimental_dsp_not_ai_restoration"
+    assert len(response.content) > 44
+
+
+def test_upload_rejects_unsupported_extension() -> None:
+    response = client.post(
+        "/v1/analyze",
+        files={"file": ("track.mp3", b"not-audio", "audio/mpeg")},
+    )
+    assert response.status_code == 415
