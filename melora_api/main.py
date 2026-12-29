@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 
 from .audio import SUPPORTED_FORMATS, analyze_audio, normalize_peak
 
@@ -66,7 +67,7 @@ async def restore_level(
             output,
             media_type="audio/wav",
             filename="melora-level-adjusted.wav",
-            background=None,
+            background=BackgroundTask(output.unlink, missing_ok=True),
             headers={"X-Melora-Operation": report["operation"]},
         )
     except (ValueError, RuntimeError) as exc:
