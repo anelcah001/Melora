@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from melora_api.audio import analyze_audio, normalize_peak, reduce_stationary_noise
+from melora_api.audio import analyze_audio, diagnose_audio, normalize_peak, reduce_stationary_noise
 
 
 def make_test_wav(path: Path, amplitude: float = 0.25) -> None:
@@ -103,3 +103,12 @@ def test_analysis_reports_stereo_correlation(tmp_path: Path) -> None:
     assert result.channels == 2
     assert result.stereo_correlation is not None
     assert abs(result.stereo_correlation - 1.0) < 1e-5
+
+
+def test_diagnostics_flag_dc_offset_without_claiming_restoration(tmp_path: Path) -> None:
+    source = tmp_path / "dc.wav"
+    sr = 8000
+    samples = 0.1 * np.sin(2 * np.pi * 200 * np.arange(sr) / sr) + 0.04
+    sf.write(source, samples.astype(np.float32), sr)
+    findings = diagnose_audio(analyze_audio(source))
+    assert any(item["code"] == "dc_offset" for item in findings)
