@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "melora-audio-engine"
-version = "0.1.0"
+version = "0.2.0"
 description = "Preservation-first music audio analysis and restoration engine"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,15 +13,12 @@ dependencies = [
   "uvicorn[standard]>=0.27,<1.0",
   "python-multipart>=0.0.9",
   "numpy>=1.26",
+  "scipy>=1.12",
   "soundfile>=0.12",
 ]
 
 [project.optional-dependencies]
-dev = [
-  "pytest>=8.0",
-  "httpx>=0.27",
-  "ruff>=0.4",
-]
+dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.4"]
 
 [tool.setuptools.packages.find]
 where = ["."]
