@@ -98,6 +98,9 @@ async def restore_noise(
             headers={
                 "X-Melora-Operation": report["operation"],
                 "X-Melora-Method": report["method"],
+                "X-Melora-Classification": report["classification"],
+                "X-Melora-Reduction-Limit-Db": str(report["reduction_limit_db"]),
+                "X-Melora-Noise-Profile-Seconds": str(report["noise_profile_seconds"]),
             },
         )
     except (ValueError, RuntimeError) as exc:
