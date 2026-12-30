@@ -26,6 +26,24 @@ def test_health_endpoint() -> None:
     assert response.json()["service"] == "melora-audio-engine"
 
 
+def test_ai_status_reports_installed_capabilities_without_claiming_music_ai() -> None:
+    response = client.get("/v1/ai/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert "ai_enabled" in payload
+    assert payload["engines"][0]["task"] == "speech_enhancement"
+    assert payload["music_restoration"]["available"] is False
+    assert payload["video_ai"]["available"] is False
+
+
+def test_ai_speech_endpoint_rejects_unsupported_extension() -> None:
+    response = client.post(
+        "/v1/ai/restore/speech",
+        files={"file": ("voice.mp3", b"not-audio", "audio/mpeg")},
+    )
+    assert response.status_code == 415
+
+
 def test_analyze_endpoint_accepts_wav(tmp_path: Path) -> None:
     name, content, mime = _make_upload(tmp_path / "input.wav")
     response = client.post("/v1/analyze", files={"file": (name, content, mime)})
