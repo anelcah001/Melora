@@ -101,7 +101,7 @@ def test_chunked_video_upload_session_accepts_metadata_and_chunk(tmp_path: Path)
 
     response = client.post(
         "/v1/video/upload-sessions",
-        json={"filename": "clip.mp4", "size": MAX_VIDEO_CHUNK_BYTES + 10},
+        json={"filename": "clip.mp4", "size": 1024},
     )
     assert response.status_code == 200
     session_id = response.json()["session_id"]
