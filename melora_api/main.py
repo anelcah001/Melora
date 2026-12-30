@@ -27,6 +27,15 @@ app = FastAPI(
 )
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_VIDEO_BYTES = 200 * 1024 * 1024
+WEB_INDEX = Path(__file__).resolve().parent.parent / "web" / "index.html"
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/studio", include_in_schema=False)
+def studio():
+    if not WEB_INDEX.is_file():
+        raise HTTPException(status_code=503, detail="Melora web studio is not packaged.")
+    return FileResponse(WEB_INDEX, media_type="text/html")
 
 
 async def _save_upload(upload: UploadFile, allowed: set[str], limit: int) -> Path:
@@ -55,7 +64,7 @@ def _audio_error(exc: Exception) -> HTTPException:
 
 @app.get("/", include_in_schema=False)\ndef studio():\n    """Serve the Melora browser studio."""\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "index.html")\n\n\n@app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "service": "melora-media-engine", "version": app.version}
+    return {"status": "ok", "service": "melora-audio-engine", "version": app.version}
 
 
 @app.post("/v1/analyze")
