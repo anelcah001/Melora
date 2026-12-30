@@ -37,9 +37,10 @@ Melora is currently an installable Progressive Web App (PWA), not a native APK. 
 - `POST /v1/restore/level?target_peak_dbfs=-1`
 - `POST /v1/restore/noise?noise_profile_seconds=0.5&reduction_db=8`
 - `POST /v1/compare`
-- `POST /v1/video/restore-audio?noise_profile_seconds=0.5&reduction_db=6`
+- `POST /v1/video/restore-audio?noise_profile_seconds=0.5&reduction_db=6` (legacy direct-upload route; 50 MB cap)
+- `POST /v1/video/upload-sessions` and chunk/complete endpoints (chunked video upload; 100 MB total cap)
 
-Audio uploads are limited to 50 MB; video uploads to 200 MB. Video processing requires FFmpeg. See `/docs` for API schemas.
+Public launch upload limits: audio 50 MB and video 100 MB. The 100 MB video cap is enforced by the server for every visitor. Larger paid tiers and daily quotas are deferred until authenticated accounts and reliable per-user plan enforcement exist. Video processing requires FFmpeg. See `/docs` for API schemas.
 
 ## Run locally
 
