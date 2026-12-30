@@ -10,7 +10,9 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import resample_poly\n\nMAX_AI_SPEECH_SECONDS = 180
+from scipy.signal import resample_poly
+
+MAX_AI_SPEECH_SECONDS = 180
 
 
 def backend_status() -> dict:
@@ -74,7 +76,10 @@ def restore_speech(input_path: str | Path, output_path: str | Path) -> dict:
     status = backend_status()
     if not status["available"]:
         raise RuntimeError(status["reason"])
-    info = sf.info(str(input_path))\n    if info.duration > MAX_AI_SPEECH_SECONDS:\n        raise ValueError("AI speech enhancement is currently limited to 3 minutes per file on this server.")\n    data, source_rate = sf.read(str(input_path), dtype="float32", always_2d=True)
+    info = sf.info(str(input_path))
+    if info.duration > MAX_AI_SPEECH_SECONDS:
+        raise ValueError("AI speech enhancement is currently limited to 3 minutes per file on this server.")
+    data, source_rate = sf.read(str(input_path), dtype="float32", always_2d=True)
     if data.size == 0 or not np.isfinite(data).all():
         raise ValueError("Audio contains no valid samples.")
     if data.shape[1] not in (1, 2):
