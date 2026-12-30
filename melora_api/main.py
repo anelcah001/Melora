@@ -206,6 +206,17 @@ async def create_video_upload_session(payload: dict):
         raise HTTPException(status_code=415, detail="Unsupported video format.")
     if expected_size <= 0 or expected_size > MAX_CHUNKED_VIDEO_BYTES:
         raise HTTPException(status_code=413, detail="Videos must be between 1 byte and 500 MB.")
+    UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
+    # Remove abandoned temporary sessions so failed mobile uploads do not fill disk.
+    import time
+    cutoff = time.time() - 6 * 60 * 60
+    for stale in UPLOAD_ROOT.iterdir():
+        manifest = stale / "manifest.json"
+        try:
+            if stale.is_dir() and manifest.stat().st_mtime < cutoff:
+                shutil.rmtree(stale, ignore_errors=True)
+        except OSError:
+            continue
     session_id = str(uuid4())
     folder = UPLOAD_ROOT / session_id
     folder.mkdir(parents=True, exist_ok=False)
@@ -226,9 +237,16 @@ async def upload_video_chunk(session_id: str, chunk_index: int, file: UploadFile
     folder = UPLOAD_ROOT / safe_id
     if not (folder / "manifest.json").is_file() or chunk_index < 0:
         raise HTTPException(status_code=404, detail="Upload session or chunk not found.")
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    chunk_count = (manifest["size"] + MAX_VIDEO_CHUNK_BYTES - 1) // MAX_VIDEO_CHUNK_BYTES
+    if chunk_index >= chunk_count:
+        raise HTTPException(status_code=400, detail="Chunk index is outside the declared file.")
+    expected_chunk_size = min(
+        MAX_VIDEO_CHUNK_BYTES, manifest["size"] - chunk_index * MAX_VIDEO_CHUNK_BYTES
+    )
     data = await file.read(MAX_VIDEO_CHUNK_BYTES + 1)
-    if not data or len(data) > MAX_VIDEO_CHUNK_BYTES:
-        raise HTTPException(status_code=413, detail="Each upload chunk must be 1–5 MB.")
+    if len(data) != expected_chunk_size:
+        raise HTTPException(status_code=400, detail="Chunk size does not match the expected part size.")
     part = folder / f"{chunk_index:06d}.part"
     part.write_bytes(data)
     return {"uploaded": True, "chunk_index": chunk_index, "bytes": len(data)}
