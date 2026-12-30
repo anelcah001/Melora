@@ -23,7 +23,7 @@ Melora is currently an installable Progressive Web App (PWA), not a native APK. 
 - Audio input currently supported by the engine: WAV, FLAC, OGG and AIFF.
 - Audio analysis: duration, sample rate, channels, peak, RMS, clipping estimate, DC offset and stereo correlation.
 - Conservative peak normalization to a new 24-bit PCM WAV.
-- Neural speech/voice enhancement using the optional DeepFilterNet-RS / DeepFilterNet3 runtime. This is a real neural inference path for speech, not a music restoration model. The current upstream Python package is alpha; benchmark it before production use.\n- Experimental stationary-noise reduction using a soft STFT spectral gate and a user-selected noise-only opening segment.
+- Neural speech/voice enhancement using the optional DeepFilterNet-RS / Hush runtime. This is a real neural inference path for speech, not a music restoration model. The current upstream Python package is alpha; benchmark it before production use.\n- Experimental stationary-noise reduction using a soft STFT spectral gate and a user-selected noise-only opening segment.
 - Experimental video input: MP4, MOV, M4V, MKV and WebM, depending on the installed FFmpeg build.
 - Video workflow extracts the soundtrack, applies the experimental DSP noise reducer, then copies the original video stream without re-encoding it. Processed audio is encoded as AAC.
 
@@ -74,4 +74,4 @@ A Dockerfile and Render Blueprint are included. To deploy, connect this reposito
 4. Improve video dialogue/music handling and test audio/video synchronization across formats.
 5. Build the Android client against the same API.
 
-The DeepFilterNet-RS dependency is separately licensed under MIT; its bundled Hush weights are Apache-2.0. Melora's own repository remains all rights reserved unless a project license is added.
+The DeepFilterNet-RS runtime is separately licensed under MIT; Melora uses its bundled Hush speech model weights, which are distributed under Apache-2.0. Melora's own repository remains all rights reserved unless a project license is added.
