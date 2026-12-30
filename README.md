@@ -1,6 +1,10 @@
 # Melora
 
-**Where every sound finds its beauty.**\n\n[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/anelcah001/Melora)\n\nMelora Studio is also installable as a Progressive Web App on supported Android browsers.
+**Where every sound finds its beauty.**
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/anelcah001/Melora)
+
+Melora Studio is also installable as a Progressive Web App on supported Android browsers.
 
 Melora is an independent, preservation-first media restoration project. Music is the first priority. The same engine serves a responsive multilingual browser studio and experimental video soundtrack processing.
 
@@ -9,6 +13,10 @@ Melora is an independent, preservation-first media restoration project. Music is
 Run the API and visit `/` for the browser studio, or `/docs` for the interactive API reference.
 
 The current browser interface supports English, French, Kiswahili and Lingala. It provides audio/video mode selection, file preview, analysis, restoration controls, result playback and downloads.
+
+## Install on Android
+
+Melora is currently an installable Progressive Web App (PWA), not a native APK. After deployment over HTTPS, open the site in Chrome on Android, open the three-dot menu, choose **Install app** or **Add to Home screen**, then confirm. The app shell can be cached, but uploads and restoration still require an internet connection. See [the Android guide](docs/ANDROID.md).
 
 ## Current engine capabilities
 
