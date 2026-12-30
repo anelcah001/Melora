@@ -27,15 +27,35 @@ app = FastAPI(
 )
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_VIDEO_BYTES = 200 * 1024 * 1024
-WEB_INDEX = Path(__file__).resolve().parent.parent / "web" / "index.html"
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
 @app.get("/", include_in_schema=False)
 @app.get("/studio", include_in_schema=False)
 def studio():
-    if not WEB_INDEX.is_file():
+    path = WEB_DIR / "index.html"
+    if not path.is_file():
         raise HTTPException(status_code=503, detail="Melora web studio is not packaged.")
-    return FileResponse(WEB_INDEX, media_type="text/html")
+    return FileResponse(path, media_type="text/html")
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    return FileResponse(WEB_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    return FileResponse(
+        WEB_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"},
+    )
+
+
+@app.get("/icon.svg", include_in_schema=False)
+def app_icon():
+    return FileResponse(WEB_DIR / "icon.svg", media_type="image/svg+xml")
 
 
 async def _save_upload(upload: UploadFile, allowed: set[str], limit: int) -> Path:
@@ -62,7 +82,7 @@ def _audio_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=422, detail=str(exc))
 
 
-@app.get("/", include_in_schema=False)\ndef studio():\n    """Serve the Melora browser studio."""\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "index.html")\n\n\n@app.get("/manifest.webmanifest", include_in_schema=False)\ndef manifest():\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "manifest.webmanifest", media_type="application/manifest+json")\n\n\n@app.get("/sw.js", include_in_schema=False)\ndef service_worker():\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "sw.js", media_type="application/javascript", headers={"Service-Worker-Allowed": "/"})\n\n\n@app.get("/icon.svg", include_in_schema=False)\ndef app_icon():\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "icon.svg", media_type="image/svg+xml")\n\n\n@app.get("/health")
+@app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "melora-audio-engine", "version": app.version}
 
@@ -86,7 +106,9 @@ async def restore_level(file: UploadFile = File(...), target_peak_dbfs: float = 
     try:
         report = normalize_peak(source, output, target_peak_dbfs)
         return FileResponse(
-            output, media_type="audio/wav", filename="melora-level-adjusted.wav",
+            output,
+            media_type="audio/wav",
+            filename="melora-level-adjusted.wav",
             background=BackgroundTask(output.unlink, missing_ok=True),
             headers={"X-Melora-Operation": report["operation"]},
         )
@@ -107,11 +129,15 @@ async def restore_noise(
     output = Path(tempfile.gettempdir()) / f"melora-{uuid4().hex}.wav"
     try:
         report = reduce_stationary_noise(
-            source, output, noise_profile_seconds=noise_profile_seconds,
+            source,
+            output,
+            noise_profile_seconds=noise_profile_seconds,
             reduction_db=reduction_db,
         )
         return FileResponse(
-            output, media_type="audio/wav", filename="melora-noise-reduced.wav",
+            output,
+            media_type="audio/wav",
+            filename="melora-noise-reduced.wav",
             background=BackgroundTask(output.unlink, missing_ok=True),
             headers={
                 "X-Melora-Operation": report["operation"],
@@ -128,7 +154,8 @@ async def restore_noise(
 
 @app.post("/v1/compare")
 async def compare_audio(
-    original_file: UploadFile = File(...), processed_file: UploadFile = File(...)
+    original_file: UploadFile = File(...),
+    processed_file: UploadFile = File(...),
 ) -> dict:
     """Compare measured properties; this is not a subjective quality score."""
     original = await _save_audio(original_file)
@@ -174,12 +201,16 @@ async def restore_video(
     output = work_dir / "melora-video-restored.mp4"
     try:
         report = restore_video_audio(
-            source, output, work_dir,
+            source,
+            output,
+            work_dir,
             noise_profile_seconds=noise_profile_seconds,
             reduction_db=reduction_db,
         )
         return FileResponse(
-            output, media_type="video/mp4", filename="melora-video-restored.mp4",
+            output,
+            media_type="video/mp4",
+            filename="melora-video-restored.mp4",
             background=BackgroundTask(shutil.rmtree, work_dir, ignore_errors=True),
             headers={
                 "X-Melora-Operation": report["operation"],
