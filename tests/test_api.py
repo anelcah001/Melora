@@ -97,8 +97,6 @@ def test_studio_route_serves_web_interface() -> None:
 
 
 def test_chunked_video_upload_session_accepts_metadata_and_chunk(tmp_path: Path) -> None:
-    from melora_api.main import MAX_VIDEO_CHUNK_BYTES
-
     response = client.post(
         "/v1/video/upload-sessions",
         json={"filename": "clip.mp4", "size": 1024},
