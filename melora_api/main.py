@@ -12,6 +12,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
+from .ai_speech import backend_status, restore_speech
 from .audio import (
     SUPPORTED_FORMATS,
     analyze_audio,
@@ -23,8 +24,8 @@ from .video import SUPPORTED_VIDEO_FORMATS, restore_video_audio
 
 app = FastAPI(
     title="Melora Audio & Video Engine",
-    version="0.3.0",
-    description="Preservation-first audio analysis and experimental video sound processing.",
+    version="0.4.0",
+    description="Preservation-first audio analysis, neural speech enhancement and experimental video sound processing.",
 )
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
@@ -89,6 +90,51 @@ def _audio_error(exc: Exception) -> HTTPException:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "melora-audio-engine", "version": app.version}
+
+
+@app.get("/v1/ai/status")
+def ai_status() -> dict:
+    """Expose actual installed AI capabilities; never infer AI availability."""
+    speech = backend_status()
+    return {
+        "ai_enabled": bool(speech["available"]),
+        "engines": [speech],
+        "music_restoration": {
+            "available": False,
+            "status": "not_integrated",
+            "note": "Music source separation and full-mix restoration are not yet connected.",
+        },
+        "video_ai": {
+            "available": False,
+            "status": "not_integrated",
+            "note": "Video currently uses the experimental FFmpeg DSP path.",
+        },
+    }
+
+
+@app.post("/v1/ai/restore/speech")
+async def restore_speech_endpoint(file: UploadFile = File(...)):
+    """Neural speech/voice enhancement; not intended for full music mixes."""
+    source = await _save_audio(file)
+    output = Path(tempfile.gettempdir()) / f"melora-ai-speech-{uuid4().hex}.wav"
+    try:
+        report = restore_speech(source, output)
+        return FileResponse(
+            output,
+            media_type="audio/wav",
+            filename="melora-ai-speech-enhanced.wav",
+            background=BackgroundTask(output.unlink, missing_ok=True),
+            headers={
+                "X-Melora-Operation": report["operation"],
+                "X-Melora-Classification": report["classification"],
+                "X-Melora-Engine": report["engine"],
+            },
+        )
+    except (ValueError, RuntimeError) as exc:
+        output.unlink(missing_ok=True)
+        raise _audio_error(exc) from exc
+    finally:
+        source.unlink(missing_ok=True)
 
 
 @app.post("/v1/analyze")
@@ -192,7 +238,6 @@ async def compare_audio(
             processed.unlink(missing_ok=True)
 
 
-
 @app.post("/v1/video/upload-sessions")
 async def create_video_upload_session(payload: dict):
     """Create a disk-backed upload session for chunked large video transfer."""
@@ -207,7 +252,6 @@ async def create_video_upload_session(payload: dict):
     if expected_size <= 0 or expected_size > MAX_CHUNKED_VIDEO_BYTES:
         raise HTTPException(status_code=413, detail="Videos must be between 1 byte and 200 MB.")
     UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
-    # Remove abandoned temporary sessions so failed mobile uploads do not fill disk.
     import time
     cutoff = time.time() - 6 * 60 * 60
     for stale in UPLOAD_ROOT.iterdir():
