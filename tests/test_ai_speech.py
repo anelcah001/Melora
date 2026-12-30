@@ -26,7 +26,7 @@ def test_ai_speech_backend_reports_missing_runtime(monkeypatch):
 def test_ai_speech_restoration_uses_model_and_preserves_format(monkeypatch, tmp_path):
     fake_module = ModuleType("deepfilternet_rs")
 
-    class FakeModel:
+    class FakeHush:
         sample_rate = 48000
         frame_length = 480
 
