@@ -1,0 +1,13 @@
+{
+  "name": "Melora Studio",
+  "short_name": "Melora",
+  "description": "Where every sound finds its beauty.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#071226",
+  "theme_color": "#08152d",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}
