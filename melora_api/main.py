@@ -1,11 +1,12 @@
 """Melora HTTP API for audio and experimental video sound restoration."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -27,6 +28,9 @@ app = FastAPI(
 )
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
+MAX_CHUNKED_VIDEO_BYTES = 500 * 1024 * 1024
+MAX_VIDEO_CHUNK_BYTES = 5 * 1024 * 1024
+UPLOAD_ROOT = Path(tempfile.gettempdir()) / "melora-chunked-uploads"
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
@@ -186,6 +190,98 @@ async def compare_audio(
         original.unlink(missing_ok=True)
         if processed is not None:
             processed.unlink(missing_ok=True)
+
+
+
+@app.post("/v1/video/upload-sessions")
+async def create_video_upload_session(payload: dict):
+    """Create a disk-backed upload session for chunked large video transfer."""
+    filename = str(payload.get("filename", ""))
+    try:
+        expected_size = int(payload.get("size", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="A valid file size is required.")
+    suffix = Path(filename).suffix.lower()
+    if suffix not in SUPPORTED_VIDEO_FORMATS:
+        raise HTTPException(status_code=415, detail="Unsupported video format.")
+    if expected_size <= 0 or expected_size > MAX_CHUNKED_VIDEO_BYTES:
+        raise HTTPException(status_code=413, detail="Videos must be between 1 byte and 500 MB.")
+    session_id = str(uuid4())
+    folder = UPLOAD_ROOT / session_id
+    folder.mkdir(parents=True, exist_ok=False)
+    (folder / "manifest.json").write_text(
+        json.dumps({"filename": Path(filename).name, "size": expected_size, "suffix": suffix}),
+        encoding="utf-8",
+    )
+    return {"session_id": session_id, "chunk_size": MAX_VIDEO_CHUNK_BYTES, "max_size": MAX_CHUNKED_VIDEO_BYTES}
+
+
+@app.post("/v1/video/upload-sessions/{session_id}/chunks/{chunk_index}")
+async def upload_video_chunk(session_id: str, chunk_index: int, file: UploadFile = File(...)):
+    """Store one bounded chunk on disk; chunks are never accumulated in RAM."""
+    try:
+        safe_id = str(UUID(session_id))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid upload session.")
+    folder = UPLOAD_ROOT / safe_id
+    if not (folder / "manifest.json").is_file() or chunk_index < 0:
+        raise HTTPException(status_code=404, detail="Upload session or chunk not found.")
+    data = await file.read(MAX_VIDEO_CHUNK_BYTES + 1)
+    if not data or len(data) > MAX_VIDEO_CHUNK_BYTES:
+        raise HTTPException(status_code=413, detail="Each upload chunk must be 1–5 MB.")
+    part = folder / f"{chunk_index:06d}.part"
+    part.write_bytes(data)
+    return {"uploaded": True, "chunk_index": chunk_index, "bytes": len(data)}
+
+
+@app.post("/v1/video/upload-sessions/{session_id}/complete")
+async def complete_video_upload_session(session_id: str, total_chunks: int):
+    """Assemble chunks on disk, then restore video audio using FFmpeg streaming."""
+    try:
+        safe_id = str(UUID(session_id))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid upload session.")
+    folder = UPLOAD_ROOT / safe_id
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        raise HTTPException(status_code=404, detail="Upload session not found or expired.")
+    if total_chunks < 1 or total_chunks > 110:
+        raise HTTPException(status_code=400, detail="Invalid number of upload chunks.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    source = folder / f"source{manifest['suffix']}"
+    written = 0
+    try:
+        with source.open("wb") as assembled:
+            for index in range(total_chunks):
+                part = folder / f"{index:06d}.part"
+                if not part.is_file():
+                    raise HTTPException(status_code=400, detail=f"Upload chunk {index + 1} is missing.")
+                chunk_size = part.stat().st_size
+                written += chunk_size
+                if written > manifest["size"] or written > MAX_CHUNKED_VIDEO_BYTES:
+                    raise HTTPException(status_code=413, detail="Uploaded data exceeds the declared file size.")
+                with part.open("rb") as chunk:
+                    shutil.copyfileobj(chunk, assembled, length=1024 * 1024)
+                part.unlink(missing_ok=True)
+        if written != manifest["size"]:
+            raise HTTPException(status_code=400, detail="Uploaded file size does not match the original.")
+        output = folder / "melora-video-restored.mp4"
+        report = restore_video_audio(source, output, folder)
+        return FileResponse(
+            output, media_type="video/mp4", filename="melora-video-restored.mp4",
+            background=BackgroundTask(shutil.rmtree, folder, ignore_errors=True),
+            headers={
+                "X-Melora-Operation": report["operation"],
+                "X-Melora-Classification": report["classification"],
+                "X-Melora-Video-Stream": report["video_stream"],
+            },
+        )
+    except HTTPException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    except (ValueError, RuntimeError) as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise _audio_error(exc) from exc
 
 
 @app.post("/v1/video/restore-audio")
