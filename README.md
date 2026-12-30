@@ -23,17 +23,17 @@ Melora is currently an installable Progressive Web App (PWA), not a native APK. 
 - Audio input currently supported by the engine: WAV, FLAC, OGG and AIFF.
 - Audio analysis: duration, sample rate, channels, peak, RMS, clipping estimate, DC offset and stereo correlation.
 - Conservative peak normalization to a new 24-bit PCM WAV.
-- Experimental stationary-noise reduction using a soft STFT spectral gate and a user-selected noise-only opening segment.
+- Neural speech/voice enhancement using the optional DeepFilterNet-RS / DeepFilterNet3 runtime. This is a real neural inference path for speech, not a music restoration model. The current upstream Python package is alpha; benchmark it before production use.\n- Experimental stationary-noise reduction using a soft STFT spectral gate and a user-selected noise-only opening segment.
 - Experimental video input: MP4, MOV, M4V, MKV and WebM, depending on the installed FFmpeg build.
 - Video workflow extracts the soundtrack, applies the experimental DSP noise reducer, then copies the original video stream without re-encoding it. Processed audio is encoded as AAC.
 
-**Important quality disclosure:** the current noise reducer is conventional DSP, not an AI model. It targets relatively stationary noise and can damage speech or music if the selected profile contains wanted sound. For video, the selected opening segment must contain noise only. This is an engineering baseline, not studio-quality AI restoration. Always audition the output against the untouched original.
+**Important quality disclosure:** AI speech enhancement is now integrated as a distinct neural path for speech and vocals only. It must not be marketed as full-mix music restoration. The music noise reducer remains conventional DSP, not an AI model. It targets relatively stationary noise and can damage speech or music if the selected profile contains wanted sound. For video, the selected opening segment must contain noise only. This is an engineering baseline, not studio-quality AI restoration. Always audition the output against the untouched original.
 
 ## API
 
 - `GET /` — browser studio
 - `GET /health` — service health
-- `POST /v1/analyze`
+- `GET /v1/ai/status` — reports installed AI engines and unavailable capabilities\n- `POST /v1/ai/restore/speech` — neural speech/voice cleanup (DeepFilterNet-RS)\n- `POST /v1/analyze`
 - `POST /v1/restore/level?target_peak_dbfs=-1`
 - `POST /v1/restore/noise?noise_profile_seconds=0.5&reduction_db=8`
 - `POST /v1/compare`
@@ -49,7 +49,7 @@ Python 3.11+ and FFmpeg:
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[ai-speech,dev]"
 uvicorn melora_api.main:app --reload
 pytest
 ```
@@ -70,8 +70,8 @@ A Dockerfile and Render Blueprint are included. To deploy, connect this reposito
 
 1. Validate and benchmark the DSP baseline across real music and recordings.
 2. Add robust job handling, authenticated private storage and production safeguards.
-3. Integrate licensed AI denoising, declipping and music-aware restoration models.
+3. Expand the hybrid model router with music source separation, music-safe denoising and declipping models after license and quality review.
 4. Improve video dialogue/music handling and test audio/video synchronization across formats.
 5. Build the Android client against the same API.
 
-No open-source license has been selected; all rights are reserved by default.
+The DeepFilterNet-RS dependency is separately licensed under MIT; its bundled Hush weights are Apache-2.0. Melora's own repository remains all rights reserved unless a project license is added.
