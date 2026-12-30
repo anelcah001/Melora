@@ -94,3 +94,42 @@ def test_studio_route_serves_web_interface() -> None:
     assert response.status_code == 200
     assert "Melora Studio" in response.text
     assert "data-t=" in response.text
+
+
+def test_chunked_video_upload_session_accepts_metadata_and_chunk(tmp_path: Path) -> None:
+    from melora_api.main import MAX_VIDEO_CHUNK_BYTES
+
+    response = client.post(
+        "/v1/video/upload-sessions",
+        json={"filename": "clip.mp4", "size": MAX_VIDEO_CHUNK_BYTES + 10},
+    )
+    assert response.status_code == 200
+    session_id = response.json()["session_id"]
+    chunk = client.post(
+        f"/v1/video/upload-sessions/{session_id}/chunks/0",
+        files={"file": ("chunk.part", b"x" * 1024, "application/octet-stream")},
+    )
+    assert chunk.status_code == 200
+    assert chunk.json()["uploaded"] is True
+
+
+def test_chunked_video_upload_rejects_oversized_declaration() -> None:
+    response = client.post(
+        "/v1/video/upload-sessions",
+        json={"filename": "clip.mp4", "size": 600 * 1024 * 1024},
+    )
+    assert response.status_code == 413
+
+
+def test_chunked_video_upload_detects_missing_chunk() -> None:
+    response = client.post(
+        "/v1/video/upload-sessions",
+        json={"filename": "clip.mp4", "size": 1024},
+    )
+    assert response.status_code == 200
+    session_id = response.json()["session_id"]
+    complete = client.post(
+        f"/v1/video/upload-sessions/{session_id}/complete?total_chunks=1"
+    )
+    assert complete.status_code == 400
+    assert "missing" in complete.json()["detail"].lower()
