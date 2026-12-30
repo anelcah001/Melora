@@ -15,7 +15,7 @@ from scipy.signal import resample_poly
 
 def backend_status() -> dict:
     try:
-        from deepfilternet_rs import DeepFilterNet  # noqa: F401
+        from deepfilternet_rs import Hush  # noqa: F401
     except Exception as exc:
         return {
             "available": False,
@@ -26,9 +26,9 @@ def backend_status() -> dict:
     return {
         "available": True,
         "engine": "DeepFilterNet-RS",
-        "model": "DeepFilterNet3",
+        "model": "Hush",
         "task": "speech_enhancement",
-        "sample_rate_hz": 48000,
+        "sample_rate_hz": 16000,
         "channels": "mono or stereo (processed channel-by-channel)",
         "classification": "neural_ai_inference",
     }
@@ -79,7 +79,7 @@ def restore_speech(input_path: str | Path, output_path: str | Path) -> dict:
         raise ValueError("Audio contains no valid samples.")
     if data.shape[1] not in (1, 2):
         raise ValueError("AI speech enhancement currently supports mono or stereo audio.")
-    model_rate = 48000
+    model_rate = 16000
     enhanced_channels = []
     for index in range(data.shape[1]):
         channel = data[:, index]
@@ -109,7 +109,7 @@ def restore_speech(input_path: str | Path, output_path: str | Path) -> dict:
     return {
         "operation": "ai_speech_enhancement",
         "classification": "neural_ai_inference",
-        "engine": "DeepFilterNet-RS / DeepFilterNet3",
+        "engine": "DeepFilterNet-RS / Hush",
         "task": "speech_and_voice_noise_suppression",
         "source_sample_rate_hz": int(source_rate),
         "output_sample_rate_hz": int(source_rate),
