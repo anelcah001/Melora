@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ai-speech = ["deepfilternet-rs>=0.1.0"]
+ai-speech = ["deepfilternet-rs>=0.2.0,<0.3.0"]
 dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.4"]
 
 [tool.setuptools.packages.find]
