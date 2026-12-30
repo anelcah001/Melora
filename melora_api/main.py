@@ -62,7 +62,7 @@ def _audio_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=422, detail=str(exc))
 
 
-@app.get("/", include_in_schema=False)\ndef studio():\n    """Serve the Melora browser studio."""\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "index.html")\n\n\n@app.get("/health")
+@app.get("/", include_in_schema=False)\ndef studio():\n    """Serve the Melora browser studio."""\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "index.html")\n\n\n@app.get("/manifest.webmanifest", include_in_schema=False)\ndef manifest():\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "manifest.webmanifest", media_type="application/manifest+json")\n\n\n@app.get("/sw.js", include_in_schema=False)\ndef service_worker():\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "sw.js", media_type="application/javascript", headers={"Service-Worker-Allowed": "/"})\n\n\n@app.get("/icon.svg", include_in_schema=False)\ndef app_icon():\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "icon.svg", media_type="image/svg+xml")\n\n\n@app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "melora-audio-engine", "version": app.version}
 
