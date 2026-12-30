@@ -71,3 +71,19 @@ def test_compare_endpoint_reports_metrics_without_quality_score(tmp_path: Path) 
     assert result["comparison_type"] == "measured_signal_metrics"
     assert result["quality_score"] is None
     assert "peak_db" in result["changes"]
+
+
+
+def test_studio_homepage_is_served() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "melora" in response.text.lower()
+
+
+def test_video_endpoint_rejects_unsupported_extension() -> None:
+    response = client.post(
+        "/v1/video/restore-audio",
+        files={"file": ("clip.avi", b"not-video", "video/x-msvideo")},
+    )
+    assert response.status_code == 415
