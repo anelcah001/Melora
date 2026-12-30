@@ -53,7 +53,7 @@ def _audio_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=422, detail=str(exc))
 
 
-@app.get("/health")
+@app.get("/", include_in_schema=False)\ndef studio():\n    """Serve the Melora browser studio."""\n    return FileResponse(Path(__file__).resolve().parent.parent / "web" / "index.html")\n\n\n@app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "melora-media-engine", "version": app.version}
 
