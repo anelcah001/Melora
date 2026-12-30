@@ -45,6 +45,7 @@ def _enhance_channel(channel: np.ndarray, model_rate: int) -> np.ndarray:
         raise RuntimeError("The installed speech model reported an invalid frame size.")
     chunks: list[np.ndarray] = []
     step = frame_length * 64
+    finished = False
     try:
         for start in range(0, len(channel), step):
             block = np.ascontiguousarray(channel[start:start + step], dtype=np.float32)
@@ -52,12 +53,14 @@ def _enhance_channel(channel: np.ndarray, model_rate: int) -> np.ndarray:
             if enhanced is not None and len(enhanced):
                 chunks.append(np.asarray(enhanced, dtype=np.float32).reshape(-1))
         tail = model.finish()
+        finished = True  # finish() flushes buffered samples and closes the stream.
         if tail is not None and len(tail):
             chunks.append(np.asarray(tail, dtype=np.float32).reshape(-1))
     finally:
-        close = getattr(model, "close", None)
-        if callable(close):
-            close()
+        if not finished:
+            close = getattr(model, "close", None)
+            if callable(close):
+                close()
     if not chunks:
         raise RuntimeError("The AI speech model returned no audio.")
     result = np.concatenate(chunks).astype(np.float32, copy=False)
