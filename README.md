@@ -27,7 +27,7 @@ Melora is currently an installable Progressive Web App (PWA), not a native APK. 
 - Experimental video input: MP4, MOV, M4V, MKV and WebM, depending on the installed FFmpeg build.
 - Video workflow extracts the soundtrack, applies the experimental DSP noise reducer, then copies the original video stream without re-encoding it. Processed audio is encoded as AAC.
 
-**Important quality disclosure:** AI speech enhancement is now integrated as a distinct neural path for speech and vocals only. It must not be marketed as full-mix music restoration. The music noise reducer remains conventional DSP, not an AI model. It targets relatively stationary noise and can damage speech or music if the selected profile contains wanted sound. For video, the selected opening segment must contain noise only. This is an engineering baseline, not studio-quality AI restoration. Always audition the output against the untouched original.
+**Important quality disclosure:** AI speech enhancement is now integrated as a distinct neural path for speech and vocals only, with a 3-minute per-file limit on the current server. It must not be marketed as full-mix music restoration. The music noise reducer remains conventional DSP, not an AI model. It targets relatively stationary noise and can damage speech or music if the selected profile contains wanted sound. For video, the selected opening segment must contain noise only. This is an engineering baseline, not studio-quality AI restoration. Always audition the output against the untouched original.
 
 ## API
 
