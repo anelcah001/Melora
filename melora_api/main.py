@@ -28,7 +28,7 @@ app = FastAPI(
 )
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
-MAX_CHUNKED_VIDEO_BYTES = 100 * 1024 * 1024
+MAX_CHUNKED_VIDEO_BYTES = 200 * 1024 * 1024
 MAX_VIDEO_CHUNK_BYTES = 5 * 1024 * 1024
 UPLOAD_ROOT = Path(tempfile.gettempdir()) / "melora-chunked-uploads"
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -205,7 +205,7 @@ async def create_video_upload_session(payload: dict):
     if suffix not in SUPPORTED_VIDEO_FORMATS:
         raise HTTPException(status_code=415, detail="Unsupported video format.")
     if expected_size <= 0 or expected_size > MAX_CHUNKED_VIDEO_BYTES:
-        raise HTTPException(status_code=413, detail="Videos must be between 1 byte and 100 MB.")
+        raise HTTPException(status_code=413, detail="Videos must be between 1 byte and 200 MB.")
     UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
     # Remove abandoned temporary sessions so failed mobile uploads do not fill disk.
     import time
