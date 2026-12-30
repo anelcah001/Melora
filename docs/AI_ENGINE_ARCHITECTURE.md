@@ -11,7 +11,7 @@ Melora must report the actual engine used for each operation. A neural model is 
 - Weights: Hush model weights are distributed under Apache-2.0.
 - Task: speech and voice noise suppression.
 - Input: mono or stereo PCM supported by the current adapter; each channel is processed independently.
-- Model rate: 16 kHz; Melora resamples in and back to the source rate.
+- Model rate: 16 kHz; Melora resamples in and back to the source rate.\n- Current server duration limit: 3 minutes per file to protect the free-tier instance.
 - Output: 24-bit PCM WAV at the original sample rate and channel count.
 - Current package maturity: alpha. The bundled model/runtime must pass listening and regression tests before being called production-grade.
 - Known boundary: not a full-mix music denoiser, not vocal/instrument separation, not declipping, and not video dialogue separation.
