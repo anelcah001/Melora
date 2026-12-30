@@ -57,3 +57,24 @@ def test_ai_speech_restoration_uses_hush_model_and_preserves_format(monkeypatch,
     assert restored.shape == samples.shape
     assert sf.info(output).subtype == "PCM_24"
     assert source.exists()
+
+
+def test_bundled_hush_model_smoke(tmp_path):
+    try:
+        from deepfilternet_rs import Hush
+    except ImportError:
+        return
+
+    source = tmp_path / "voice-smoke.wav"
+    output = tmp_path / "voice-smoke-clean.wav"
+    sr = 16000
+    t = np.arange(sr * 2, dtype=np.float32) / sr
+    voice_like = (0.12 * np.sin(2 * np.pi * 180 * t) + 0.015 * np.sin(2 * np.pi * 700 * t))
+    sf.write(source, voice_like.astype(np.float32), sr)
+
+    report = ai_speech.restore_speech(source, output)
+    restored, restored_sr = sf.read(output, dtype="float32")
+    assert report["engine"] == "DeepFilterNet-RS / Hush"
+    assert restored_sr == sr
+    assert len(restored) == len(voice_like)
+    assert np.isfinite(restored).all()
