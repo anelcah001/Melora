@@ -1,6 +1,6 @@
 # Melora
 
-**Where every sound finds its beauty.**
+**Where every sound finds its beauty.**\n\n[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/anelcah001/Melora)\n\nMelora Studio is also installable as a Progressive Web App on supported Android browsers.
 
 Melora is an independent, preservation-first media restoration project. Music is the first priority. The same engine serves a responsive multilingual browser studio and experimental video soundtrack processing.
 
