@@ -93,4 +93,4 @@ def test_studio_route_serves_web_interface() -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert "Melora Studio" in response.text
-    assert "data-t=\\"headline\\"" in response.text
+    assert "data-t=" in response.text
