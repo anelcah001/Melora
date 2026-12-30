@@ -21,23 +21,16 @@ def test_video_pipeline_copies_original_picture_and_creates_new_output(tmp_path,
         return SimpleNamespace(returncode=0, stderr="", stdout="")
 
     monkeypatch.setattr(video.subprocess, "run", fake_run)
-    monkeypatch.setattr(
-        video,
-        "reduce_stationary_noise",
-        lambda source, destination, **kwargs: {
-            "operation": "test_noise_reduction",
-            "source_modified": False,
-        },
-    )
-
     report = video.restore_video_audio(source, output, work)
 
     assert output.read_bytes() == b"processed-media"
     assert source.read_bytes() == b"original-video"
     assert report["source_modified"] is False
     assert report["video_stream"] == "copied_without_re-encoding"
-    assert "-c:v" in commands[1]
-    assert commands[1][commands[1].index("-c:v") + 1] == "copy"
+    assert "-c:v" in commands[0]
+    assert commands[0][commands[0].index("-c:v") + 1] == "copy"
+    assert "-af" in commands[0]
+    assert "afftdn=" in commands[0][commands[0].index("-af") + 1]
 
 
 def test_video_pipeline_rejects_unsupported_format(tmp_path, monkeypatch):
