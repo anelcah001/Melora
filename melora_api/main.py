@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from starlette.background import BackgroundTask
+from starlette.background import BackgroundTask\nfrom starlette.concurrency import run_in_threadpool
 
 from .ai_speech import backend_status, restore_speech
 from .audio import (
@@ -118,7 +118,7 @@ async def restore_speech_endpoint(file: UploadFile = File(...)):
     source = await _save_audio(file)
     output = Path(tempfile.gettempdir()) / f"melora-ai-speech-{uuid4().hex}.wav"
     try:
-        report = restore_speech(source, output)
+        report = await run_in_threadpool(restore_speech, source, output)
         return FileResponse(
             output,
             media_type="audio/wav",
