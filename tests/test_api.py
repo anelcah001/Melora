@@ -87,3 +87,10 @@ def test_video_endpoint_rejects_unsupported_extension() -> None:
         files={"file": ("clip.avi", b"not-video", "video/x-msvideo")},
     )
     assert response.status_code == 415
+
+
+def test_studio_route_serves_web_interface() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Melora Studio" in response.text
+    assert "data-t=\\"headline\\"" in response.text
