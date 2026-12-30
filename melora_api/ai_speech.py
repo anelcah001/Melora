@@ -35,9 +35,9 @@ def backend_status() -> dict:
 
 
 def _enhance_channel(channel: np.ndarray, model_rate: int) -> np.ndarray:
-    from deepfilternet_rs import DeepFilterNet
+    from deepfilternet_rs import Hush
 
-    model = DeepFilterNet()
+    model = Hush()
     if int(model.sample_rate) != model_rate:
         raise RuntimeError("The installed speech model has an unexpected sample rate.")
     frame_length = int(model.frame_length)
