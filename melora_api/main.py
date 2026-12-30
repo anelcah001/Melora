@@ -26,7 +26,7 @@ app = FastAPI(
     description="Preservation-first audio analysis and experimental video sound processing.",
 )
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
-MAX_VIDEO_BYTES = 200 * 1024 * 1024
+MAX_VIDEO_BYTES = 50 * 1024 * 1024
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
