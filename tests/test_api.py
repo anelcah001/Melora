@@ -111,6 +111,12 @@ def test_chunked_video_upload_session_accepts_metadata_and_chunk(tmp_path: Path)
     assert chunk.json()["uploaded"] is True
 
 
+def test_chunked_video_upload_limit_is_200_mb() -> None:
+    from melora_api.main import MAX_CHUNKED_VIDEO_BYTES
+
+    assert MAX_CHUNKED_VIDEO_BYTES == 200 * 1024 * 1024
+
+
 def test_chunked_video_upload_rejects_oversized_declaration() -> None:
     response = client.post(
         "/v1/video/upload-sessions",
