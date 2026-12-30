@@ -23,12 +23,12 @@ def test_ai_speech_backend_reports_missing_runtime(monkeypatch):
     assert status["task"] == "speech_enhancement"
 
 
-def test_ai_speech_restoration_uses_model_and_preserves_format(monkeypatch, tmp_path):
+def test_ai_speech_restoration_uses_hush_model_and_preserves_format(monkeypatch, tmp_path):
     fake_module = ModuleType("deepfilternet_rs")
 
     class FakeHush:
-        sample_rate = 48000
-        frame_length = 480
+        sample_rate = 16000
+        frame_length = 160
 
         def push(self, chunk):
             return chunk * 0.5
@@ -39,7 +39,7 @@ def test_ai_speech_restoration_uses_model_and_preserves_format(monkeypatch, tmp_
         def close(self):
             pass
 
-    fake_module.DeepFilterNet = FakeModel
+    fake_module.Hush = FakeHush
     monkeypatch.setitem(sys.modules, "deepfilternet_rs", fake_module)
 
     source = tmp_path / "voice.wav"
