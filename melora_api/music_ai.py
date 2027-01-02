@@ -1,18 +1,25 @@
-"""Provider-neutral bridge to Melora's separately hosted full-mix music AI worker.
+"""Full-mix SonicMaster bridge via the official public Hugging Face ZeroGPU demo.
 
-The main Render API remains lightweight. A SonicMaster-compatible GPU worker is
-configured explicitly with MELORA_MUSIC_AI_URL and MELORA_MUSIC_AI_TOKEN.
-No audio is sent anywhere when the worker is not configured.
+The demo is operated by AMAAI Lab, not Melora. When a user explicitly starts
+AI music restoration, their uploaded audio is transferred to that public Space.
+Do not silently use this provider for private or sensitive recordings.
 """
 from __future__ import annotations
 
+import asyncio
 import os
+import shutil
+import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
 
 MODEL_NAME = "SonicMaster"
+SPACE_ID = "amaai-lab/SonicMaster"
+SPACE_API = "https://huggingface.co/api/spaces/amaai-lab/SonicMaster"
+SPACE_HOST = "https://amaai-lab-sonicmaster.hf.space"
+SPACE_REVISION = "0a646b0ade90dc0e48dbe22ad753516b88882f68"
 MAX_WORKER_OUTPUT_BYTES = 150 * 1024 * 1024
 DEFAULT_PROMPT = (
     "Restore the full music mix naturally. Reduce recording artefacts while "
@@ -22,6 +29,7 @@ DEFAULT_PROMPT = (
 
 
 def _worker_settings() -> tuple[str, str] | None:
+    """Optional private worker override; never accept non-HTTPS endpoints."""
     base_url = os.getenv("MELORA_MUSIC_AI_URL", "").strip().rstrip("/")
     token = os.getenv("MELORA_MUSIC_AI_TOKEN", "").strip()
     if not base_url or not token:
@@ -33,57 +41,138 @@ def _worker_settings() -> tuple[str, str] | None:
 
 
 async def music_engine_status() -> dict:
-    """Return ready only when the configured worker confirms loaded model weights."""
+    """Report public demo availability separately from model-weight readiness."""
     settings = _worker_settings()
-    if settings is None:
+    if settings is not None:
+        base_url, token = settings
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=3.0)) as client:
+                response = await client.get(
+                    f"{base_url}/health",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                response.raise_for_status()
+                payload = response.json()
+            ready = (
+                payload.get("status") == "ok"
+                and payload.get("engine") == "sonicmaster"
+                and payload.get("model_loaded") is True
+            )
+            return {
+                "available": ready,
+                "engine": MODEL_NAME,
+                "model": payload.get("model", MODEL_NAME),
+                "task": "full_mix_music_restoration",
+                "status": "ready" if ready else "model_loading_or_unavailable",
+                "provider": "private_worker",
+                "classification": "neural_ai_inference",
+                "reason": None if ready else "The private worker has not confirmed loaded model weights.",
+            }
+        except (httpx.HTTPError, ValueError):
+            return {
+                "available": False, "engine": MODEL_NAME,
+                "task": "full_mix_music_restoration", "status": "worker_unreachable",
+                "reason": "The configured private music worker did not return a valid health response.",
+            }
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=3.0)) as client:
+            response = await client.get(SPACE_API)
+            response.raise_for_status()
+            payload = response.json()
+        runtime = payload.get("runtime") or {}
+        running = runtime.get("stage") == "RUNNING"
+        domain_ready = any(
+            item.get("domain") == "amaai-lab-sonicmaster.hf.space"
+            and item.get("stage") == "READY"
+            for item in runtime.get("domains", [])
+        )
+        available = bool(running and domain_ready and not payload.get("disabled", False))
         return {
-            "available": False,
+            "available": available,
             "engine": MODEL_NAME,
             "model": MODEL_NAME,
             "task": "full_mix_music_restoration",
-            "status": "worker_not_configured",
-            "reason": (
-                "The dedicated GPU worker is not configured. The existing Render "
-                "service does not have the compute needed to host this model."
-            ),
-            "configuration_required": ["MELORA_MUSIC_AI_URL", "MELORA_MUSIC_AI_TOKEN"],
+            "status": "demo_running_model_loads_on_first_request" if available else "public_demo_sleeping_or_unavailable",
+            "provider": "huggingface_public_zerogpu_demo",
+            "provider_url": "https://huggingface.co/spaces/amaai-lab/SonicMaster",
+            "space_revision": runtime.get("sha") or payload.get("sha") or SPACE_REVISION,
+            "hardware": (runtime.get("hardware") or {}).get("current"),
+            "model_weights_loaded": None,
+            "classification": "neural_ai_inference",
+            "external_processing": True,
+            "privacy_notice": "Audio is uploaded to the public Hugging Face SonicMaster Space for processing.",
+            "reason": None if available else "The public SonicMaster demo is sleeping or unavailable.",
         }
-    base_url, token = settings
-    try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=3.0)) as client:
-            response = await client.get(
-                f"{base_url}/health",
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            response.raise_for_status()
-            payload = response.json()
     except (httpx.HTTPError, ValueError):
         return {
             "available": False,
             "engine": MODEL_NAME,
-            "model": MODEL_NAME,
             "task": "full_mix_music_restoration",
-            "status": "worker_unreachable",
-            "reason": "The configured music worker did not return a valid health response.",
+            "status": "public_demo_status_unavailable",
+            "provider": "huggingface_public_zerogpu_demo",
+            "reason": "Could not verify the public SonicMaster demo status.",
         }
-    ready = (
-        payload.get("status") == "ok"
-        and payload.get("engine") == "sonicmaster"
-        and payload.get("model_loaded") is True
-    )
-    return {
-        "available": ready,
+
+
+def _restore_via_public_space(input_path: str | Path, prompt: str) -> tuple[bytes, str, dict]:
+    """Blocking Gradio client call, run in a worker thread by the async wrapper."""
+    try:
+        from gradio_client import Client, handle_file
+    except ImportError as exc:
+        raise RuntimeError("The Gradio client dependency is not installed.") from exc
+
+    source = Path(input_path)
+    try:
+        client = Client(SPACE_ID, verbose=False)
+        result = client.predict(
+            audio_path=handle_file(str(source)),
+            prompt=(prompt or DEFAULT_PROMPT)[:500],
+            api_name="/enhance_audio_ui",
+        )
+    except Exception as exc:
+        raise RuntimeError(f"The public SonicMaster demo failed: {type(exc).__name__}.") from exc
+
+    if not isinstance(result, (tuple, list)) or len(result) < 1:
+        raise RuntimeError("SonicMaster returned an unexpected result.")
+    audio_result = result[0]
+    message = str(result[1])[:500] if len(result) > 1 else ""
+    if not audio_result:
+        raise RuntimeError(message or "SonicMaster did not produce an output file.")
+
+    if isinstance(audio_result, dict):
+        output_value = audio_result.get("path") or audio_result.get("url")
+    elif isinstance(audio_result, (tuple, list)) and len(audio_result) == 2:
+        # Some Gradio versions represent audio as (sample_rate, numpy array).
+        import numpy as np
+        import soundfile as sf
+        sample_rate, samples = audio_result
+        fd, output_name = tempfile.mkstemp(suffix=".wav", prefix="melora-sonicmaster-")
+        os.close(fd)
+        sf.write(output_name, np.asarray(samples), int(sample_rate))
+        output_value = output_name
+    else:
+        output_value = audio_result
+
+    if not isinstance(output_value, str):
+        raise RuntimeError("SonicMaster returned an unsupported audio result.")
+    output_path = Path(output_value)
+    if not output_path.is_file():
+        raise RuntimeError("SonicMaster output file was not available for download.")
+    size = output_path.stat().st_size
+    if size <= 44 or size > MAX_WORKER_OUTPUT_BYTES:
+        raise RuntimeError("SonicMaster returned an empty or oversized audio file.")
+    data = output_path.read_bytes()
+    report = {
         "engine": MODEL_NAME,
-        "model": payload.get("model", MODEL_NAME),
-        "task": "full_mix_music_restoration",
-        "status": "ready" if ready else "model_loading_or_unavailable",
-        "device": payload.get("device"),
-        "sample_rate_hz": 44100,
-        "channels": 2,
-        "max_chunk_seconds": 30,
         "classification": "neural_ai_inference",
-        "reason": None if ready else "The worker is reachable but has not confirmed loaded model weights.",
+        "task": "full_mix_music_restoration",
+        "model_revision": SPACE_REVISION,
+        "provider": "huggingface_public_zerogpu_demo",
+        "provider_message": message,
+        "external_processing": True,
     }
+    return data, "audio/wav", report
 
 
 async def restore_full_mix(
@@ -91,13 +180,17 @@ async def restore_full_mix(
     filename: str,
     prompt: str = DEFAULT_PROMPT,
 ) -> tuple[bytes, str, dict]:
-    """Send one source mix to the configured authenticated GPU worker."""
+    """Restore a full mix using the authorized public demo or private worker override."""
     status = await music_engine_status()
     if not status["available"]:
         raise RuntimeError(status.get("reason") or "Full-mix music AI is unavailable.")
+
+    if status.get("provider") == "huggingface_public_zerogpu_demo":
+        return await asyncio.to_thread(_restore_via_public_space, input_path, prompt)
+
     settings = _worker_settings()
-    if settings is None:  # Defensive: environment may change between status and request.
-        raise RuntimeError("Full-mix music AI worker is not configured.")
+    if settings is None:
+        raise RuntimeError("Private music AI worker configuration disappeared.")
     base_url, token = settings
     path = Path(input_path)
     timeout = httpx.Timeout(1800.0, connect=10.0, write=120.0, read=1800.0)
@@ -128,7 +221,9 @@ async def restore_full_mix(
         "classification": "neural_ai_inference",
         "task": "full_mix_music_restoration",
         "model_revision": response.headers.get("x-model-revision", "worker-reported-unspecified"),
+        "provider": "private_worker",
         "sample_rate_hz": response.headers.get("x-sample-rate-hz", "44100"),
         "channels": response.headers.get("x-audio-channels", "2"),
+        "external_processing": False,
     }
     return output, content_type, report
