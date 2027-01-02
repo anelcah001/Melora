@@ -65,7 +65,7 @@ A Dockerfile and Render Blueprint are included. To deploy, connect this reposito
 
 ## Music restoration model evaluation
 
-The next full-mix model candidate is SonicMaster, subject to pinned-revision, code/weight licence, hardware and listening evaluation. Apollo is being considered only as a codec-artifact specialist; A2SB is non-commercial under its published NVIDIA terms and is not approved for commercial integration. No candidate is integrated or production-approved yet. See [the model selection and acceptance plan](docs/MUSIC_RESTORATION_ENGINE_SELECTION.md).
+SonicMaster is now connected in the repository through the official public Hugging Face ZeroGPU demo using its Gradio API. This is an external test provider, not a Melora-operated production engine. Audio is transferred to Hugging Face when a user starts this operation. The Space was verified running, but an end-to-end audio inference and listening evaluation remain outstanding. See the [public-demo integration and privacy notes](docs/MUSIC_AI_WORKER_DEPLOYMENT.md) and [model selection plan](docs/MUSIC_RESTORATION_ENGINE_SELECTION.md).
 
 ## Engineering principles
 
