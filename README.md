@@ -61,6 +61,10 @@ pytest
 
 A Dockerfile and Render Blueprint are included. To deploy, connect this repository to Render and create a new Blueprint from `render.yaml`. The free instance tier can sleep when idle and has limited CPU/RAM; large media and neural-model inference need more compute. The app is currently a prototype and should not be exposed for unrestricted public uploads without authentication, rate limits, storage quotas, retention controls and security hardening.
 
+## Music restoration model evaluation
+
+The next full-mix model candidate is SonicMaster, subject to pinned-revision, code/weight licence, hardware and listening evaluation. Apollo is being considered only as a codec-artifact specialist; A2SB is non-commercial under its published NVIDIA terms and is not approved for commercial integration. No candidate is integrated or production-approved yet. See [the model selection and acceptance plan](docs/MUSIC_RESTORATION_ENGINE_SELECTION.md).
+
 ## Engineering principles
 
 - Preserve the original; never overwrite it.
