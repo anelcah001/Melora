@@ -33,6 +33,8 @@ def test_ai_status_reports_installed_capabilities_without_claiming_music_ai() ->
     assert "ai_enabled" in payload
     assert payload["engines"][0]["task"] == "speech_enhancement"
     assert payload["music_restoration"]["available"] is False
+    assert payload["music_restoration"]["status"] == "candidate_not_integrated"
+    assert payload["music_restoration"]["candidate_requirements"]["production_approved"] is False
     assert payload["video_ai"]["available"] is False
 
 
