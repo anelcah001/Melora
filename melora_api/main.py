@@ -8,10 +8,11 @@ import tempfile
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from .ai_speech import backend_status, restore_speech
 from .audio import (
@@ -28,7 +29,21 @@ app = FastAPI(
     version="0.4.0",
     description="Preservation-first audio analysis, neural speech enhancement and experimental video sound processing.",
 )
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+
+app.add_middleware(SecurityHeadersMiddleware)
+\nMAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 MAX_CHUNKED_VIDEO_BYTES = 200 * 1024 * 1024
 MAX_VIDEO_CHUNK_BYTES = 5 * 1024 * 1024
@@ -311,6 +326,9 @@ async def complete_video_upload_session(session_id: str, total_chunks: int):
     if total_chunks < 1 or total_chunks > 110:
         raise HTTPException(status_code=400, detail="Invalid number of upload chunks.")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    expected_total_chunks = (manifest["size"] + MAX_VIDEO_CHUNK_BYTES - 1) // MAX_VIDEO_CHUNK_BYTES
+    if total_chunks != expected_total_chunks:
+        raise HTTPException(status_code=400, detail="Chunk count does not match the declared upload size.")
     source = folder / f"source{manifest['suffix']}"
     written = 0
     try:
@@ -320,6 +338,12 @@ async def complete_video_upload_session(session_id: str, total_chunks: int):
                 if not part.is_file():
                     raise HTTPException(status_code=400, detail=f"Upload chunk {index + 1} is missing.")
                 chunk_size = part.stat().st_size
+                expected_part_size = min(
+                    MAX_VIDEO_CHUNK_BYTES,
+                    manifest["size"] - index * MAX_VIDEO_CHUNK_BYTES,
+                )
+                if chunk_size != expected_part_size:
+                    raise HTTPException(status_code=400, detail=f"Upload chunk {index + 1} has an invalid size.")
                 written += chunk_size
                 if written > manifest["size"] or written > MAX_CHUNKED_VIDEO_BYTES:
                     raise HTTPException(status_code=413, detail="Uploaded data exceeds the declared file size.")
