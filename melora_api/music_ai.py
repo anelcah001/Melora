@@ -160,29 +160,37 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
     output_path = Path(output_value)
     if not output_path.is_file():
         raise RuntimeError("SonicMaster output file was not available for download.")
-    size = output_path.stat().st_size
-    if size <= 44 or size > MAX_WORKER_OUTPUT_BYTES:
-        raise RuntimeError("SonicMaster returned an empty or oversized audio file.")
-    import soundfile as sf
     try:
-        audio_info = sf.info(str(output_path))
-    except (RuntimeError, OSError) as exc:
-        raise RuntimeError("SonicMaster output is not a readable audio file.") from exc
-    if audio_info.frames <= 0 or audio_info.samplerate <= 0 or audio_info.channels <= 0:
-        raise RuntimeError("SonicMaster returned invalid audio metadata.")
-    data = output_path.read_bytes()
-    report = {
-        "engine": MODEL_NAME,
-        "classification": "neural_ai_inference",
-        "task": "full_mix_music_restoration",
-        "model_revision": model_revision,
-        "sample_rate_hz": audio_info.samplerate,
-        "channels": audio_info.channels,
-        "provider": "huggingface_public_zerogpu_demo",
-        "provider_message": message,
-        "external_processing": True,
-    }
-    return data, "audio/wav", report
+        size = output_path.stat().st_size
+        if size <= 44 or size > MAX_WORKER_OUTPUT_BYTES:
+            raise RuntimeError("SonicMaster returned an empty or oversized audio file.")
+        import soundfile as sf
+        try:
+            audio_info = sf.info(str(output_path))
+        except (RuntimeError, OSError) as exc:
+            raise RuntimeError("SonicMaster output is not a readable audio file.") from exc
+        if audio_info.frames <= 0 or audio_info.samplerate <= 0 or audio_info.channels <= 0:
+            raise RuntimeError("SonicMaster returned invalid audio metadata.")
+        data = output_path.read_bytes()
+        report = {
+            "engine": MODEL_NAME,
+            "classification": "neural_ai_inference",
+            "task": "full_mix_music_restoration",
+            "model_revision": model_revision,
+            "sample_rate_hz": audio_info.samplerate,
+            "channels": audio_info.channels,
+            "provider": "huggingface_public_zerogpu_demo",
+            "provider_message": message,
+            "external_processing": True,
+        }
+        return data, "audio/wav", report
+    finally:
+        # Gradio downloads and tuple-converted results are temporary; remove them
+        # after reading so repeated restorations do not fill the service disk.
+        try:
+            output_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 async def restore_full_mix(
