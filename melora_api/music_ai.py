@@ -163,7 +163,7 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
 
     if isinstance(output_value, str) and output_value.startswith(("http://", "https://")):
         output_url, output_value = output_value, None
-    output_path = Path(output_value) if isinstance(output_value, (str, Path)) else None
+    output_path = Path(output_value) if isinstance(output_value, (str, Path)) and str(output_value) else None
     if output_path is None or not output_path.is_file():
         # Gradio sometimes returns a URL instead of a local cached filepath.
         # Restrict downloads to Hugging Face hosts to avoid arbitrary URL fetches.
@@ -223,7 +223,7 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
             temp_root = Path(tempfile.gettempdir()).resolve()
             resolved_output = output_path.resolve()
             resolved_source = source.resolve()
-            if resolved_output != resolved_source and resolved_output.is_relative_to(temp_root) and (downloaded_output or output_path.name.startswith("tmp")):
+            if resolved_output != resolved_source and resolved_output.is_relative_to(temp_root):
                 output_path.unlink(missing_ok=True)
         except (OSError, RuntimeError):
             pass
