@@ -166,9 +166,14 @@ async def ai_status() -> dict:
         "engines": [speech],
         "music_restoration": music,
         "video_ai": {
-            "available": False,
-            "status": "not_integrated",
-            "note": "Video currently uses the experimental FFmpeg DSP path.",
+            "available": bool(music.get("available")),
+            "status": "soundtrack_ai_integrated" if music.get("available") else "music_provider_unavailable",
+            "engine": "SonicMaster",
+            "task": "video_soundtrack_restoration",
+            "picture_stream": "copied_without_re-encoding",
+            "external_processing": True,
+            "note": "Melora extracts the soundtrack, restores it with SonicMaster, and remuxes it with the original video picture.",
+            "reason": music.get("reason"),
         },
     }
 
