@@ -174,7 +174,6 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
         fd, output_name = tempfile.mkstemp(suffix=".wav", prefix="melora-sonicmaster-")
         os.close(fd)
         output_path = Path(output_name)
-        downloaded_output = True
         try:
             with httpx.stream("GET", str(output_url), timeout=httpx.Timeout(90.0, connect=10.0)) as response:
                 response.raise_for_status()
@@ -231,9 +230,10 @@ async def restore_full_mix(
     input_path: str | Path,
     filename: str,
     prompt: str = DEFAULT_PROMPT,
+    provider_status: dict | None = None,
 ) -> tuple[bytes, str, dict]:
     """Restore a full mix using the authorized public demo or private worker override."""
-    status = await music_engine_status()
+    status = provider_status if provider_status is not None else await music_engine_status()
     if not status["available"]:
         raise RuntimeError(status.get("reason") or "Full-mix music AI is unavailable.")
 
