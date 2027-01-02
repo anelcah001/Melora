@@ -153,7 +153,7 @@ def _audio_error(exc: Exception) -> HTTPException:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "service": "melora-audio-engine", "version": app.version}
+    return {"status": "ok", "service": "melora-audio-engine", "version": app.version, "build": os.getenv("RENDER_GIT_COMMIT", "unknown")[:12]}
 
 
 @app.get("/v1/ai/status")
