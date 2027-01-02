@@ -204,6 +204,8 @@ async def restore_music_endpoint(
                 "X-Melora-Model-Revision": report["model_revision"],
                 "X-Melora-Sample-Rate": str(report["sample_rate_hz"]),
                 "X-Melora-Channels": str(report["channels"]),
+                "X-Melora-Provider": str(report.get("provider", "private_worker")),
+                "X-Melora-External-Processing": str(report.get("external_processing", False)).lower(),
             },
         )
     except RuntimeError as exc:
