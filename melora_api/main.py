@@ -45,7 +45,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(SecurityHeadersMiddleware)
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
-MAX_VIDEO_BYTES = 50 * 1024 * 1024
+MAX_VIDEO_BYTES = 200 * 1024 * 1024
 MAX_CHUNKED_VIDEO_BYTES = 200 * 1024 * 1024
 MAX_VIDEO_CHUNK_BYTES = 5 * 1024 * 1024
 UPLOAD_SESSION_TTL_SECONDS = 6 * 60 * 60
@@ -116,6 +116,32 @@ def _read_upload_manifest(folder: Path) -> dict:
         shutil.rmtree(folder, ignore_errors=True)
         raise HTTPException(status_code=400, detail="Upload session metadata is invalid.") from exc
 
+
+async def _save_video_upload(upload: UploadFile) -> Path:
+    """Stream a video upload to disk with a hard cap; avoid buffering 200 MB in RAM."""
+    suffix = Path(upload.filename or "").suffix.lower()
+    if suffix not in SUPPORTED_VIDEO_FORMATS:
+        raise HTTPException(status_code=415, detail="Unsupported video format.")
+    handle, name = tempfile.mkstemp(suffix=suffix, prefix="melora-video-in-")
+    os.close(handle)
+    path = Path(name)
+    total = 0
+    try:
+        with path.open("wb") as destination:
+            while True:
+                chunk = await upload.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_VIDEO_BYTES:
+                    raise HTTPException(status_code=413, detail="Video exceeds the 200 MB upload limit.")
+                destination.write(chunk)
+        if total == 0:
+            raise HTTPException(status_code=400, detail="Uploaded video is empty.")
+        return path
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
 
 async def _save_audio(upload: UploadFile) -> Path:
     return await _save_upload(upload, SUPPORTED_FORMATS, MAX_UPLOAD_BYTES)
@@ -458,7 +484,7 @@ async def restore_video(
     reduction_db: float = 6.0,
 ):
     """Experimental video workflow: process soundtrack and copy original video stream."""
-    source = await _save_upload(file, SUPPORTED_VIDEO_FORMATS, MAX_VIDEO_BYTES)
+    source = await _save_video_upload(file)
     work_dir = Path(tempfile.gettempdir()) / f"melora-video-{uuid4().hex}"
     work_dir.mkdir(parents=True, exist_ok=True)
     output = work_dir / "melora-video-restored.mp4"
