@@ -19,8 +19,9 @@ This document separates implemented prototype functionality from requirements fo
 - No production-grade private object storage or user deletion controls.
 - No complete privacy notice, retention schedule, consent flow or incident process.
 - Temporary-file cleanup and job isolation need production review and load testing.
-- No deployed production URL has been verified from this repository.
-- The Render Blueprint currently has automatic deployment disabled.
+- Existing Render service: https://melora-studio.onrender.com (`melora-studio`). The user successfully tested a prior deployed build on 2026-12-30, including a functioning restoration workflow whose quality still needed improvement.
+- On 2027-01-02, external checks of `/`, `/health` and `/v1/ai/status` returned HTTP 503. The currently deployed commit and Render logs therefore still need verification; do not assume the latest GitHub `main` commit is live.
+- The Render Blueprint currently has automatic deployment disabled, so updates require a deliberate deployment through the existing Render service.
 - Neural music restoration, full-mix denoising, declipping and stem separation are not integrated. SonicMaster is only a candidate: its upstream reference requires Python 3.13 and the separate Stability AI Community-Licensed Stable Audio Open VAE, so it is not a drop-in or cleared commercial dependency.
 - Speech AI and experimental DSP require listening tests on consented music and voice samples before quality claims.
 - Android delivery is currently a PWA; there is no signed native APK in this repository.
