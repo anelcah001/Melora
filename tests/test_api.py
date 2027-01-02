@@ -36,7 +36,7 @@ def test_ai_status_reports_installed_capabilities_without_claiming_music_ai(monk
     assert "ai_enabled" in payload
     assert payload["engines"][0]["task"] == "speech_enhancement"
     assert payload["music_restoration"]["available"] is False
-    assert payload["music_restoration"]["status"] == "worker_not_configured"
+    assert payload["music_restoration"]["status"] == "public_demo_status_unavailable"
     assert payload["music_restoration"]["task"] == "full_mix_music_restoration"
     assert payload["video_ai"]["available"] is False
 
