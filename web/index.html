@@ -42,12 +42,12 @@ async function runAIMusic(){
   const fd=new FormData();fd.append("file",chosen);
   const res=await fetch("/v1/ai/restore/music",{method:"POST",body:fd,signal});
   if(!res.ok){let body=await res.text();try{const j=JSON.parse(body);body=j.detail||body}catch{}throw Error(body||("HTTP "+res.status))}
-  const blob=await res.blob();
+  const blob=await res.blob();const outputExt=(res.headers.get("content-type")||"").includes("flac")?"flac":"wav";
   const previousOutput=$("output").querySelector("video,audio");
   if(previousOutput){previousOutput.pause();previousOutput.removeAttribute("src");previousOutput.load()}
   if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=URL.createObjectURL(blob);
   const result=$("result");result.style.display="block";
-  result.innerHTML="<b>"+tr("aiMusicDone")+"</b><p><a href='"+outputUrl+"' download='melora-ai-music-restored.' + outputExt>↓ "+tr("download")+"</a></p>";
+  result.innerHTML="<b>"+tr("aiMusicDone")+"</b><p><a href='"+outputUrl+"' download='melora-ai-music-restored."+outputExt+"'>↓ "+tr("download")+"</a></p>";
   renderPreview($("output"),outputUrl,"audio",tr("after"));busy(false,"");
  }catch(e){busy(false,signal.aborted?"Processing cancelled.":tr("failed")+e.message)}
  finally{activeController=null}
