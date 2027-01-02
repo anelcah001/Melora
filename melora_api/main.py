@@ -47,6 +47,7 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 MAX_CHUNKED_VIDEO_BYTES = 200 * 1024 * 1024
 MAX_VIDEO_CHUNK_BYTES = 5 * 1024 * 1024
+UPLOAD_SESSION_TTL_SECONDS = 6 * 60 * 60
 UPLOAD_ROOT = Path(tempfile.gettempdir()) / "melora-chunked-uploads"
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -93,6 +94,26 @@ async def _save_upload(upload: UploadFile, allowed: set[str], limit: int) -> Pat
     path = Path(name)
     path.write_bytes(data)
     return path
+
+
+def _read_upload_manifest(folder: Path) -> dict:
+    """Load a session manifest only while its fixed six-hour lifetime is valid."""
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        raise HTTPException(status_code=404, detail="Upload session not found or expired.")
+    import time
+    try:
+        age = time.time() - manifest_path.stat().st_mtime
+    except OSError as exc:
+        raise HTTPException(status_code=404, detail="Upload session not found or expired.") from exc
+    if age > UPLOAD_SESSION_TTL_SECONDS:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise HTTPException(status_code=410, detail="Upload session expired. Start a new upload.")
+    try:
+        return json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise HTTPException(status_code=400, detail="Upload session metadata is invalid.") from exc
 
 
 async def _save_audio(upload: UploadFile) -> Path:
@@ -282,7 +303,7 @@ async def create_video_upload_session(payload: dict):
         raise HTTPException(status_code=413, detail="Videos must be between 1 byte and 200 MB.")
     UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
     import time
-    cutoff = time.time() - 6 * 60 * 60
+    cutoff = time.time() - UPLOAD_SESSION_TTL_SECONDS
     for stale in UPLOAD_ROOT.iterdir():
         manifest = stale / "manifest.json"
         try:
@@ -308,9 +329,9 @@ async def upload_video_chunk(session_id: str, chunk_index: int, file: UploadFile
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid upload session.")
     folder = UPLOAD_ROOT / safe_id
-    if not (folder / "manifest.json").is_file() or chunk_index < 0:
+    if chunk_index < 0:
         raise HTTPException(status_code=404, detail="Upload session or chunk not found.")
-    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    manifest = _read_upload_manifest(folder)
     chunk_count = (manifest["size"] + MAX_VIDEO_CHUNK_BYTES - 1) // MAX_VIDEO_CHUNK_BYTES
     if chunk_index >= chunk_count:
         raise HTTPException(status_code=400, detail="Chunk index is outside the declared file.")
@@ -325,6 +346,20 @@ async def upload_video_chunk(session_id: str, chunk_index: int, file: UploadFile
     return {"uploaded": True, "chunk_index": chunk_index, "bytes": len(data)}
 
 
+@app.delete("/v1/video/upload-sessions/{session_id}")
+async def cancel_video_upload_session(session_id: str):
+    """Explicitly discard an unfinished upload and all of its temporary chunks."""
+    try:
+        safe_id = str(UUID(session_id))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid upload session.")
+    folder = UPLOAD_ROOT / safe_id
+    if not folder.is_dir():
+        raise HTTPException(status_code=404, detail="Upload session not found.")
+    shutil.rmtree(folder, ignore_errors=True)
+    return {"deleted": True}
+
+
 @app.post("/v1/video/upload-sessions/{session_id}/complete")
 async def complete_video_upload_session(session_id: str, total_chunks: int):
     """Assemble chunks on disk, then restore video audio using FFmpeg streaming."""
@@ -333,12 +368,9 @@ async def complete_video_upload_session(session_id: str, total_chunks: int):
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid upload session.")
     folder = UPLOAD_ROOT / safe_id
-    manifest_path = folder / "manifest.json"
-    if not manifest_path.is_file():
-        raise HTTPException(status_code=404, detail="Upload session not found or expired.")
     if total_chunks < 1 or total_chunks > 110:
         raise HTTPException(status_code=400, detail="Invalid number of upload chunks.")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = _read_upload_manifest(folder)
     expected_total_chunks = (manifest["size"] + MAX_VIDEO_CHUNK_BYTES - 1) // MAX_VIDEO_CHUNK_BYTES
     if total_chunks != expected_total_chunks:
         raise HTTPException(status_code=400, detail="Chunk count does not match the declared upload size.")
