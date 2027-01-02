@@ -20,7 +20,7 @@ This document separates implemented prototype functionality from requirements fo
 - No complete privacy notice, retention schedule, consent flow or incident process.
 - Temporary-file cleanup and job isolation need production review and load testing.
 - Existing Render service: https://melora-studio.onrender.com (`melora-studio`). The user successfully tested a prior deployed build on 2026-12-30, including a functioning restoration workflow whose quality still needed improvement.
-- On 2027-01-02, external checks of `/`, `/health` and `/v1/ai/status` returned HTTP 503. The currently deployed commit and Render logs therefore still need verification; do not assume the latest GitHub `main` commit is live.
+- Latest available public inspection on 2027-01-02 found the existing Render service responding on `/` and `/health`, with live backend version `0.3.0`. Its OpenAPI document exposed the legacy analysis, level, noise, compare and chunked-video routes; `/v1/ai/status` and `/v1/ai/restore/speech` were not present on that live build. The repository is at `0.4.0`, so the live service is behind `main`. Render dashboard logs and the exact deployed commit still require authenticated inspection.
 - The Render Blueprint currently has automatic deployment disabled, so updates require a deliberate deployment through the existing Render service.
 - Neural music restoration, full-mix denoising, declipping and stem separation are not integrated. SonicMaster is only a candidate: its upstream reference requires Python 3.13 and the separate Stability AI Community-Licensed Stable Audio Open VAE, so it is not a drop-in or cleared commercial dependency.
 - Speech AI and experimental DSP require listening tests on consented music and voice samples before quality claims.
