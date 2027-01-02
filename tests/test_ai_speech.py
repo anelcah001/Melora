@@ -62,6 +62,7 @@ def test_ai_speech_restoration_uses_hush_model_and_preserves_format(monkeypatch,
 def test_bundled_hush_model_smoke(tmp_path):
     try:
         from deepfilternet_rs import Hush
+        assert Hush is not None
     except ImportError:
         return
 
