@@ -180,6 +180,13 @@ async def restore_music_endpoint(
     prompt: str = DEFAULT_PROMPT,
 ):
     """Restore a complete music mix through Melora's authenticated GPU worker."""
+    # Fail closed before persisting or forwarding the upload when the provider is unavailable.
+    provider_status = await music_engine_status()
+    if not provider_status.get("available"):
+        raise HTTPException(
+            status_code=503,
+            detail=provider_status.get("reason") or "Full-mix music AI is unavailable.",
+        )
     source = await _save_audio(file)
     output = Path(tempfile.gettempdir()) / f"melora-ai-music-{uuid4().hex}.wav"
     try:
