@@ -26,16 +26,32 @@ def test_health_endpoint() -> None:
     assert response.json()["service"] == "melora-audio-engine"
 
 
-def test_ai_status_reports_installed_capabilities_without_claiming_music_ai() -> None:
+def test_ai_status_reports_installed_capabilities_without_claiming_music_ai(monkeypatch) -> None:
+    monkeypatch.delenv("MELORA_MUSIC_AI_URL", raising=False)
+    monkeypatch.delenv("MELORA_MUSIC_AI_TOKEN", raising=False)
     response = client.get("/v1/ai/status")
     assert response.status_code == 200
     payload = response.json()
     assert "ai_enabled" in payload
     assert payload["engines"][0]["task"] == "speech_enhancement"
     assert payload["music_restoration"]["available"] is False
-    assert payload["music_restoration"]["status"] == "candidate_not_integrated"
-    assert payload["music_restoration"]["candidate_requirements"]["production_approved"] is False
+    assert payload["music_restoration"]["status"] == "worker_not_configured"
+    assert payload["music_restoration"]["task"] == "full_mix_music_restoration"
     assert payload["video_ai"]["available"] is False
+
+
+
+
+def test_music_ai_endpoint_fails_closed_when_gpu_worker_is_not_configured(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("MELORA_MUSIC_AI_URL", raising=False)
+    monkeypatch.delenv("MELORA_MUSIC_AI_TOKEN", raising=False)
+    name, content, mime = _make_upload(tmp_path / "music.wav")
+    response = client.post(
+        "/v1/ai/restore/music",
+        files={"file": (name, content, mime)},
+    )
+    assert response.status_code == 503
+    assert "worker" in response.json()["detail"].lower()
 
 
 def test_ai_speech_endpoint_rejects_unsupported_extension() -> None:
