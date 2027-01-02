@@ -179,6 +179,34 @@ def test_chunked_video_upload_detects_missing_chunk() -> None:
     assert "missing" in complete.json()["detail"].lower()
 
 
+def test_direct_video_upload_streams_and_restores_without_chunk_session(tmp_path, monkeypatch) -> None:
+    from melora_api import main
+    captured = {}
+    def fake_restore(source, output, work_dir, **kwargs):
+        captured["source"] = source.read_bytes()
+        output.write_bytes(b"restored-video")
+        return {"operation": "video_audio_restoration", "classification": "test", "video_stream": "copied"}
+    monkeypatch.setattr(main, "restore_video_audio", fake_restore)
+    monkeypatch.setattr(main, "MAX_VIDEO_BYTES", 1024)
+    response = client.post(
+        "/v1/video/restore-audio",
+        files={"file": ("clip.mp4", b"video-payload", "video/mp4")},
+    )
+    assert response.status_code == 200
+    assert response.content == b"restored-video"
+    assert captured["source"] == b"video-payload"
+    assert response.headers["x-melora-video-stream"] == "copied"
+
+def test_direct_video_upload_enforces_streamed_size_limit(monkeypatch) -> None:
+    from melora_api import main
+    monkeypatch.setattr(main, "MAX_VIDEO_BYTES", 4)
+    response = client.post(
+        "/v1/video/restore-audio",
+        files={"file": ("clip.mp4", b"12345", "video/mp4")},
+    )
+    assert response.status_code == 413
+    assert "200 mb" in response.json()["detail"].lower()
+
 def test_security_headers_are_set_on_api_responses() -> None:
     response = client.get("/health")
     assert response.headers["x-content-type-options"] == "nosniff"
