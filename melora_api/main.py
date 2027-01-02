@@ -217,7 +217,7 @@ async def restore_music_endpoint(
     output = Path(tempfile.gettempdir()) / f"melora-ai-music-{uuid4().hex}.wav"
     try:
         audio_bytes, content_type, report = await restore_full_mix(
-            source, file.filename or "music.wav", prompt
+            source, file.filename or "music.wav", prompt, provider_status=provider_status
         )
         output.write_bytes(audio_bytes)
         extension = ".flac" if content_type == "audio/flac" else ".wav"
