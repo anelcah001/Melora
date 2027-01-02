@@ -10,7 +10,7 @@ Sources:
 - https://huggingface.co/amaai-lab/SonicMaster
 - https://arxiv.org/abs/2508.03448
 
-This is a **candidate for controlled evaluation**, not an integrated or approved production dependency. Before shipping, verify the exact code repository, model-card and weight licence files, notices, model input/output contract, sample rate, context length, VRAM/RAM requirements, and redistribution obligations. Benchmark a pinned revision and checksum.
+This is a **candidate for controlled evaluation**, not an integrated or approved production dependency. The upstream repository currently specifies Python 3.13 for inference, whereas Melora's API is currently built for Python 3.11+. Its reference inference loads the separate `stabilityai/stable-audio-open-1.0` Oobleck VAE, so the Apache-2.0 SonicMaster model-card label does not by itself clear every runtime dependency for commercial use. That VAE is governed by Stability AI's Community License and requires a separate terms/access review. The model card reports 0.9B F32 parameters, and Hugging Face currently says it is not deployed by an Inference Provider. Before shipping, verify exact code/model/weight/VAE licence files, notices, model input/output contract, sample rate, context length, VRAM/RAM requirements, and redistribution obligations. Benchmark a pinned revision and checksum.
 
 ## Supporting specialist models
 
@@ -31,6 +31,10 @@ Source: https://github.com/NVIDIA/diffusion-audio-restoration
 The published UFormer repository explicitly says its released checkpoints are baseline models and are not intended as production-ready solutions. Do not treat them as a shortcut to studio-quality restoration.
 
 Source: https://github.com/yongyizang/music-source-restoration
+
+## Upstream implementation constraints
+
+The public SonicMaster repository's inference script loads a TangoFlux model from its own configuration and safetensors checkpoint, then loads `AutoencoderOobleck` from `stabilityai/stable-audio-open-1.0`. It converts input to stereo 44.1 kHz and uses 30-second chunks with 10-second overlap. Its README specifies Python 3.13. This is not a drop-in dependency for Melora's current Python 3.11 API. A separate inference worker/container or a compatible pinned environment is required, followed by real memory/latency tests. Do not download or vendor the 3.45 GB checkpoint or gated VAE into the API image before licence, access and deployment-cost decisions.
 
 ## Integration architecture
 
