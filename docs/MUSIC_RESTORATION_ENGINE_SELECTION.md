@@ -65,4 +65,4 @@ A model is not production-ready just because a demo runs or a paper reports good
 
 ## Current Melora status
 
-As of this update, Melora's API still reports full-mix music restoration as unavailable. The current stationary-noise path is experimental DSP; the optional neural path is speech-focused. No candidate model above has been integrated, benchmarked on Melora's own licensed test set, or approved for production. Do not expose a "Studio AI music restoration" claim until those steps pass.
+As of 2027-01-02, Melora's API and studio include a provider-neutral authenticated worker adapter, a dedicated full-mix endpoint and live worker status reporting. The SonicMaster model itself is not loaded in the main Render service and no GPU worker is connected. The current stationary-noise path is experimental DSP; the optional neural path is speech-focused. SonicMaster has not been benchmarked on Melora's licensed test set or approved for production. The worker integration contract is documented in `docs/MUSIC_AI_WORKER_DEPLOYMENT.md`. Do not expose AI music restoration as available until the worker health check confirms loaded weights and listening gates pass.
