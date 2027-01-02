@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import asyncio
 import os
 import shutil
 import tempfile
@@ -508,6 +509,65 @@ async def restore_video(
             },
         )
     except (ValueError, RuntimeError) as exc:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise _audio_error(exc) from exc
+    finally:
+        source.unlink(missing_ok=True)
+
+
+@app.post("/v1/ai/restore/video")
+async def restore_video_with_ai(file: UploadFile = File(...), prompt: str = DEFAULT_PROMPT):
+    """Restore a video's soundtrack with SonicMaster and preserve its original picture."""
+    provider_status = await music_engine_status()
+    if not provider_status.get("available"):
+        raise HTTPException(status_code=503, detail=provider_status.get("reason") or "SonicMaster is unavailable.")
+    source = await _save_video_upload(file)
+    work_dir = Path(tempfile.gettempdir()) / f"melora-video-ai-{uuid4().hex}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    extracted = work_dir / "extracted-audio.wav"
+    restored = work_dir / "restored-audio.wav"
+    output = work_dir / "melora-ai-video-restored.mp4"
+    try:
+        def extract_audio():
+            import subprocess
+            result = subprocess.run(
+                ["ffmpeg", "-y", "-i", str(source), "-map", "0:a:0", "-vn",
+                 "-ac", "2", "-ar", "48000", "-c:a", "pcm_s24le", str(extracted)],
+                capture_output=True, text=True, timeout=900, check=False,
+            )
+            if result.returncode:
+                raise RuntimeError((result.stderr or "Could not extract the video's audio.")[-1200:])
+        await run_in_threadpool(extract_audio)
+        audio_bytes, _, report = await restore_full_mix(
+            extracted, f"{Path(file.filename or 'video').stem}.wav",
+            prompt, provider_status=provider_status,
+        )
+        restored.write_bytes(audio_bytes)
+        def mux_video():
+            import subprocess
+            result = subprocess.run(
+                ["ffmpeg", "-y", "-i", str(source), "-i", str(restored),
+                 "-map", "0:v?", "-map", "1:a:0", "-c:v", "copy",
+                 "-c:a", "aac", "-b:a", "192k", "-map_metadata", "0",
+                 "-movflags", "+faststart", str(output)],
+                capture_output=True, text=True, timeout=1800, check=False,
+            )
+            if result.returncode:
+                raise RuntimeError((result.stderr or "Could not combine restored audio and video.")[-1200:])
+        await run_in_threadpool(mux_video)
+        return FileResponse(
+            output, media_type="video/mp4", filename="melora-ai-video-restored.mp4",
+            background=BackgroundTask(shutil.rmtree, work_dir, ignore_errors=True),
+            headers={
+                "X-Melora-Operation": "sonicmaster_ai_video_soundtrack_restoration",
+                "X-Melora-Classification": "neural_ai_inference",
+                "X-Melora-Video-Stream": "copied_without_re-encoding",
+                "X-Melora-Engine": str(report.get("engine", "SonicMaster")),
+                "X-Melora-Provider": str(report.get("provider", "huggingface_public_zerogpu_demo")),
+                "X-Melora-External-Processing": str(report.get("external_processing", True)).lower(),
+            },
+        )
+    except (ValueError, RuntimeError, OSError) as exc:
         shutil.rmtree(work_dir, ignore_errors=True)
         raise _audio_error(exc) from exc
     finally:
