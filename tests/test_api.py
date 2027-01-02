@@ -27,8 +27,9 @@ def test_health_endpoint() -> None:
 
 
 def test_ai_status_reports_installed_capabilities_without_claiming_music_ai(monkeypatch) -> None:
-    monkeypatch.delenv("MELORA_MUSIC_AI_URL", raising=False)
-    monkeypatch.delenv("MELORA_MUSIC_AI_TOKEN", raising=False)
+    async def unavailable():
+        return {"available": False, "status": "public_demo_status_unavailable", "task": "full_mix_music_restoration"}
+    monkeypatch.setattr("melora_api.main.music_engine_status", unavailable)
     response = client.get("/v1/ai/status")
     assert response.status_code == 200
     payload = response.json()
@@ -42,16 +43,17 @@ def test_ai_status_reports_installed_capabilities_without_claiming_music_ai(monk
 
 
 
-def test_music_ai_endpoint_fails_closed_when_gpu_worker_is_not_configured(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.delenv("MELORA_MUSIC_AI_URL", raising=False)
-    monkeypatch.delenv("MELORA_MUSIC_AI_TOKEN", raising=False)
+def test_music_ai_endpoint_fails_closed_when_demo_is_unavailable(tmp_path: Path, monkeypatch) -> None:
+    async def unavailable():
+        return {"available": False, "status": "public_demo_status_unavailable", "reason": "demo offline"}
+    monkeypatch.setattr("melora_api.main.music_engine_status", unavailable)
     name, content, mime = _make_upload(tmp_path / "music.wav")
     response = client.post(
         "/v1/ai/restore/music",
         files={"file": (name, content, mime)},
     )
     assert response.status_code == 503
-    assert "worker" in response.json()["detail"].lower()
+    assert "demo offline" in response.json()["detail"].lower()
 
 
 def test_ai_speech_endpoint_rejects_unsupported_extension() -> None:
