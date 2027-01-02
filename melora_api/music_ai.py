@@ -139,8 +139,10 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
     if not audio_result:
         raise RuntimeError(message or "SonicMaster did not produce an output file.")
 
+    downloaded_output = False
     if isinstance(audio_result, dict):
-        output_value = audio_result.get("path") or audio_result.get("url")
+        output_value = audio_result.get("path")
+        output_url = audio_result.get("url")
     elif isinstance(audio_result, (tuple, list)) and len(audio_result) == 2:
         # Some Gradio versions represent audio as (sample_rate, numpy array).
         import numpy as np
@@ -150,14 +152,44 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
         os.close(fd)
         sf.write(output_name, np.asarray(samples), int(sample_rate))
         output_value = output_name
+        output_url = None
+        downloaded_output = True
     elif getattr(audio_result, "path", None):
         output_value = audio_result.path
+        output_url = getattr(audio_result, "url", None)
     else:
         output_value = audio_result
+        output_url = None
 
-    if not isinstance(output_value, (str, Path)):
-        raise RuntimeError("SonicMaster returned an unsupported audio result.")
-    output_path = Path(output_value)
+    if isinstance(output_value, str) and output_value.startswith(("http://", "https://")):
+        output_url, output_value = output_value, None
+    output_path = Path(output_value) if isinstance(output_value, (str, Path)) else None
+    if output_path is None or not output_path.is_file():
+        # Gradio sometimes returns a URL instead of a local cached filepath.
+        # Restrict downloads to Hugging Face hosts to avoid arbitrary URL fetches.
+        from urllib.parse import urlparse
+        parsed = urlparse(str(output_url or ""))
+        host = (parsed.hostname or "").lower()
+        allowed_host = host == "huggingface.co" or host.endswith(".hf.space") or host.endswith(".hf.co")
+        if parsed.scheme != "https" or not allowed_host:
+            raise RuntimeError("SonicMaster output file was not available for download.")
+        fd, output_name = tempfile.mkstemp(suffix=".wav", prefix="melora-sonicmaster-")
+        os.close(fd)
+        output_path = Path(output_name)
+        downloaded_output = True
+        try:
+            with httpx.stream("GET", str(output_url), timeout=httpx.Timeout(90.0, connect=10.0)) as response:
+                response.raise_for_status()
+                written = 0
+                with output_path.open("wb") as destination:
+                    for chunk in response.iter_bytes(1024 * 1024):
+                        written += len(chunk)
+                        if written > MAX_WORKER_OUTPUT_BYTES:
+                            raise RuntimeError("SonicMaster returned an oversized audio file.")
+                        destination.write(chunk)
+        except Exception:
+            output_path.unlink(missing_ok=True)
+            raise
     if not output_path.is_file():
         raise RuntimeError("SonicMaster output file was not available for download.")
     try:
@@ -191,7 +223,7 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
             temp_root = Path(tempfile.gettempdir()).resolve()
             resolved_output = output_path.resolve()
             resolved_source = source.resolve()
-            if resolved_output != resolved_source and resolved_output.is_relative_to(temp_root):
+            if resolved_output != resolved_source and resolved_output.is_relative_to(temp_root) and (downloaded_output or output_path.name.startswith("tmp")):
                 output_path.unlink(missing_ok=True)
         except (OSError, RuntimeError):
             pass
