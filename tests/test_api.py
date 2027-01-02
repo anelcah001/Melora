@@ -155,3 +155,24 @@ def test_chunked_video_upload_detects_missing_chunk() -> None:
     )
     assert complete.status_code == 400
     assert "missing" in complete.json()["detail"].lower()
+
+
+def test_security_headers_are_set_on_api_responses() -> None:
+    response = client.get("/health")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_chunked_upload_rejects_wrong_total_chunk_count() -> None:
+    response = client.post(
+        "/v1/video/upload-sessions",
+        json={"filename": "clip.mp4", "size": 1024},
+    )
+    assert response.status_code == 200
+    session_id = response.json()["session_id"]
+    complete = client.post(
+        f"/v1/video/upload-sessions/{session_id}/complete?total_chunks=2"
+    )
+    assert complete.status_code == 400
+    assert "chunk count" in complete.json()["detail"].lower()
