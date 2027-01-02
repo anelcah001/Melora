@@ -24,6 +24,7 @@ def test_health_endpoint() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["service"] == "melora-audio-engine"
+    assert "build" in response.json()
 
 
 def test_ai_status_reports_installed_capabilities_without_claiming_music_ai(monkeypatch) -> None:
