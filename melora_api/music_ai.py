@@ -139,7 +139,6 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
     if not audio_result:
         raise RuntimeError(message or "SonicMaster did not produce an output file.")
 
-    downloaded_output = False
     if isinstance(audio_result, dict):
         output_value = audio_result.get("path")
         output_url = audio_result.get("url")
@@ -153,7 +152,6 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
         sf.write(output_name, np.asarray(samples), int(sample_rate))
         output_value = output_name
         output_url = None
-        downloaded_output = True
     elif getattr(audio_result, "path", None):
         output_value = audio_result.path
         output_url = getattr(audio_result, "url", None)
