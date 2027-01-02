@@ -114,7 +114,7 @@ async def music_engine_status() -> dict:
         }
 
 
-def _restore_via_public_space(input_path: str | Path, prompt: str) -> tuple[bytes, str, dict]:
+def _restore_via_public_space(input_path: str | Path, prompt: str, model_revision: str = SPACE_REVISION) -> tuple[bytes, str, dict]:
     """Blocking Gradio client call, run in a worker thread by the async wrapper."""
     try:
         from gradio_client import Client, handle_file
@@ -150,6 +150,8 @@ def _restore_via_public_space(input_path: str | Path, prompt: str) -> tuple[byte
         os.close(fd)
         sf.write(output_name, np.asarray(samples), int(sample_rate))
         output_value = output_name
+    elif getattr(audio_result, "path", None):
+        output_value = audio_result.path
     else:
         output_value = audio_result
 
@@ -161,12 +163,21 @@ def _restore_via_public_space(input_path: str | Path, prompt: str) -> tuple[byte
     size = output_path.stat().st_size
     if size <= 44 or size > MAX_WORKER_OUTPUT_BYTES:
         raise RuntimeError("SonicMaster returned an empty or oversized audio file.")
+    import soundfile as sf
+    try:
+        audio_info = sf.info(str(output_path))
+    except (RuntimeError, OSError) as exc:
+        raise RuntimeError("SonicMaster output is not a readable audio file.") from exc
+    if audio_info.frames <= 0 or audio_info.samplerate <= 0 or audio_info.channels <= 0:
+        raise RuntimeError("SonicMaster returned invalid audio metadata.")
     data = output_path.read_bytes()
     report = {
         "engine": MODEL_NAME,
         "classification": "neural_ai_inference",
         "task": "full_mix_music_restoration",
-        "model_revision": SPACE_REVISION,
+        "model_revision": model_revision,
+        "sample_rate_hz": audio_info.samplerate,
+        "channels": audio_info.channels,
         "provider": "huggingface_public_zerogpu_demo",
         "provider_message": message,
         "external_processing": True,
@@ -185,7 +196,7 @@ async def restore_full_mix(
         raise RuntimeError(status.get("reason") or "Full-mix music AI is unavailable.")
 
     if status.get("provider") == "huggingface_public_zerogpu_demo":
-        return await asyncio.to_thread(_restore_via_public_space, input_path, prompt)
+        return await asyncio.to_thread(_restore_via_public_space, input_path, prompt, status.get("space_revision") or SPACE_REVISION)
 
     settings = _worker_settings()
     if settings is None:
