@@ -1,0 +1,45 @@
+# Melora production launch readiness
+
+This document separates implemented prototype functionality from requirements for a safe public launch.
+
+## Implemented in the repository
+
+- Responsive browser studio and installable PWA shell.
+- FastAPI backend with health, analysis, measured comparison, level adjustment and experimental stationary-noise endpoints.
+- Optional DeepFilterNet-RS/Hush neural speech enhancement path. This is speech/voice enhancement, not full-mix music restoration.
+- Experimental FFmpeg video soundtrack denoising path that copies the video stream.
+- Chunked video upload path with a 200 MB total server-side cap.
+- Regression tests and GitHub Actions workflow.
+- Original uploads are processed to separate output files; source files are not intentionally overwritten.
+
+## Not approved for unrestricted public launch
+
+- No user authentication or ownership-aware authorization.
+- No durable per-user quotas, abuse controls or billing.
+- No production-grade private object storage or user deletion controls.
+- No complete privacy notice, retention schedule, consent flow or incident process.
+- Temporary-file cleanup and job isolation need production review and load testing.
+- No deployed production URL has been verified from this repository.
+- The Render Blueprint currently has automatic deployment disabled.
+- Neural music restoration, full-mix denoising, declipping and stem separation are not integrated.
+- Speech AI and experimental DSP require listening tests on consented music and voice samples before quality claims.
+- Android delivery is currently a PWA; there is no signed native APK in this repository.
+
+## Required launch gates
+
+1. Add authentication and authorization before exposing upload/processing endpoints publicly.
+2. Add per-account rate limits, file quotas, job concurrency limits and abuse monitoring.
+3. Use private object storage with short-lived download links and reliable deletion/retention enforcement.
+4. Add explicit privacy, consent, retention and acceptable-use terms.
+5. Harden file validation and media decoding in an isolated worker; test malformed and adversarial media.
+6. Add operational monitoring, error reporting, backups and documented incident response.
+7. Test the deployed service on real Android devices and supported browsers.
+8. Run a listening-based evaluation suite for speech, vocals, bass, guitar, drums and full mixes.
+9. Audit licenses for all code, runtime packages, model implementations, weights and datasets.
+10. Verify deployment, health checks, resource limits and recovery before announcing availability.
+
+## Current release recommendation
+
+Keep the service private or in a controlled test environment until the security, privacy, quota and deployment gates above are satisfied. Do not invite the public to upload sensitive or valuable recordings yet.
+
+Melora must not market experimental spectral filtering or speech enhancement as studio-grade restoration of complete musical mixes.
