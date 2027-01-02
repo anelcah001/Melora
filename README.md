@@ -23,7 +23,8 @@ Melora is currently an installable Progressive Web App (PWA), not a native APK. 
 - Audio input currently supported by the engine: WAV, FLAC, OGG and AIFF.
 - Audio analysis: duration, sample rate, channels, peak, RMS, clipping estimate, DC offset and stereo correlation.
 - Conservative peak normalization to a new 24-bit PCM WAV.
-- Neural speech/voice enhancement using the optional DeepFilterNet-RS / Hush runtime. This is a real neural inference path for speech, not a music restoration model. The current upstream Python package is alpha; benchmark it before production use.
+- Neural speech/voice enhancement using the optional DeepFilterNet-RS / Hush runtime. This is a real neural inference path for speech, not a music restoration model.
+- Full-mix music AI integration path: a dedicated authenticated worker adapter, live worker health reporting and a separate restoration endpoint are now in the API and studio. The SonicMaster GPU worker is not yet deployed, so this feature remains unavailable until a compatible worker and licensed VAE are configured. The current upstream Python package is alpha; benchmark it before production use.
 - Experimental stationary-noise reduction using a soft STFT spectral gate and a user-selected noise-only opening segment.
 - Experimental video input: MP4, MOV, M4V, MKV and WebM, depending on the installed FFmpeg build.
 - Video workflow extracts the soundtrack, applies the experimental DSP noise reducer, then copies the original video stream without re-encoding it. Processed audio is encoded as AAC.
@@ -36,6 +37,7 @@ Melora is currently an installable Progressive Web App (PWA), not a native APK. 
 - `GET /health` — service health
 - `GET /v1/ai/status` — reports installed AI engines and unavailable capabilities
 - `POST /v1/ai/restore/speech` — neural speech/voice cleanup (DeepFilterNet-RS)
+- `POST /v1/ai/restore/music` — full-mix music restoration proxy to the configured authenticated GPU worker (HTTP 503 while unavailable)
 - `POST /v1/analyze`
 - `POST /v1/restore/level?target_peak_dbfs=-1`
 - `POST /v1/restore/noise?noise_profile_seconds=0.5&reduction_db=8`
