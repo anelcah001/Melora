@@ -36,3 +36,5 @@ def test_public_space_audio_result_is_downloaded_and_validated(tmp_path: Path, m
     assert report["sample_rate_hz"] == 16000
     assert report["channels"] == 1
     assert report["external_processing"] is True
+    assert source.is_file()
+    assert not output.exists()
