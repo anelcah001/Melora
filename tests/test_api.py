@@ -180,3 +180,40 @@ def test_chunked_upload_rejects_wrong_total_chunk_count() -> None:
     )
     assert complete.status_code == 400
     assert "chunk count" in complete.json()["detail"].lower()
+
+
+def test_chunked_video_upload_session_expires() -> None:
+    import os
+    import time
+    from melora_api.main import UPLOAD_ROOT, UPLOAD_SESSION_TTL_SECONDS
+
+    response = client.post(
+        "/v1/video/upload-sessions",
+        json={"filename": "clip.mp4", "size": 1024},
+    )
+    session_id = response.json()["session_id"]
+    manifest = UPLOAD_ROOT / session_id / "manifest.json"
+    old_time = time.time() - UPLOAD_SESSION_TTL_SECONDS - 10
+    os.utime(manifest, (old_time, old_time))
+    chunk = client.post(
+        f"/v1/video/upload-sessions/{session_id}/chunks/0",
+        files={"file": ("chunk.part", b"x" * 1024, "application/octet-stream")},
+    )
+    assert chunk.status_code == 410
+    assert not (UPLOAD_ROOT / session_id).exists()
+
+
+def test_chunked_video_upload_can_be_cancelled() -> None:
+    from melora_api.main import UPLOAD_ROOT
+
+    response = client.post(
+        "/v1/video/upload-sessions",
+        json={"filename": "clip.mp4", "size": 1024},
+    )
+    session_id = response.json()["session_id"]
+    folder = UPLOAD_ROOT / session_id
+    assert folder.exists()
+    cancelled = client.delete(f"/v1/video/upload-sessions/{session_id}")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["deleted"] is True
+    assert not folder.exists()
