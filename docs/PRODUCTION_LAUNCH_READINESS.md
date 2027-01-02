@@ -8,7 +8,7 @@ This document separates implemented prototype functionality from requirements fo
 - FastAPI backend with health, analysis, measured comparison, level adjustment and experimental stationary-noise endpoints.
 - Optional DeepFilterNet-RS/Hush neural speech enhancement path. This is speech/voice enhancement, not full-mix music restoration.
 - Experimental FFmpeg video soundtrack denoising path that copies the video stream.
-- Chunked video upload path with a 200 MB total server-side cap (5 MB chunks). The legacy one-request `/v1/video/restore-audio` endpoint remains capped at 50 MB; the browser studio uses the chunked endpoint for video restoration. Audio uploads remain capped at 50 MB.
+- Chunked video upload path with a 200 MB total server-side cap (5 MB chunks), six-hour abandoned-session expiry and an explicit cancellation endpoint. The browser studio can cancel an active transfer or processing request and asks the server to remove its unfinished session. The legacy one-request `/v1/video/restore-audio` endpoint remains capped at 50 MB; the browser studio uses the chunked endpoint for video restoration. Audio uploads remain capped at 50 MB.
 - Regression tests and GitHub Actions workflow.
 - Original uploads are processed to separate output files; source files are not intentionally overwritten.
 
