@@ -23,6 +23,7 @@ from .audio import (
     reduce_stationary_noise,
 )
 from .video import SUPPORTED_VIDEO_FORMATS, restore_video_audio
+from .music_ai import DEFAULT_PROMPT, music_engine_status, restore_full_mix
 
 app = FastAPI(
     title="Melora Audio & Video Engine",
@@ -130,30 +131,14 @@ def health() -> dict:
 
 
 @app.get("/v1/ai/status")
-def ai_status() -> dict:
+async def ai_status() -> dict:
     """Expose actual installed AI capabilities; never infer AI availability."""
     speech = backend_status()
+    music = await music_engine_status()
     return {
         "ai_enabled": bool(speech["available"]),
         "engines": [speech],
-        "music_restoration": {
-            "available": False,
-            "status": "candidate_not_integrated",
-            "candidate": "SonicMaster",
-            "note": (
-                "No full-mix music model is installed. SonicMaster is under evaluation; "
-                "its upstream inference currently requires Python 3.13 and a Stable Audio "
-                "Open VAE dependency whose licence/access terms need review."
-            ),
-            "candidate_requirements": {
-                "upstream_python": "3.13",
-                "model_parameters": "0.9B",
-                "checkpoint_tensor_type": "F32",
-                "inference_provider": "not_hosted",
-                "vae_dependency": "stabilityai/stable-audio-open-1.0",
-                "production_approved": False,
-            },
-        },
+        "music_restoration": music,
         "video_ai": {
             "available": False,
             "status": "not_integrated",
@@ -183,6 +168,47 @@ async def restore_speech_endpoint(file: UploadFile = File(...)):
     except (ValueError, RuntimeError) as exc:
         output.unlink(missing_ok=True)
         raise _audio_error(exc) from exc
+    finally:
+        source.unlink(missing_ok=True)
+
+
+
+
+@app.post("/v1/ai/restore/music")
+async def restore_music_endpoint(
+    file: UploadFile = File(...),
+    prompt: str = DEFAULT_PROMPT,
+):
+    """Restore a complete music mix through Melora's authenticated GPU worker."""
+    source = await _save_audio(file)
+    output = Path(tempfile.gettempdir()) / f"melora-ai-music-{uuid4().hex}.wav"
+    try:
+        audio_bytes, content_type, report = await restore_full_mix(
+            source, file.filename or "music.wav", prompt
+        )
+        output.write_bytes(audio_bytes)
+        extension = ".flac" if content_type == "audio/flac" else ".wav"
+        output_path = output.with_suffix(extension)
+        if output_path != output:
+            output.replace(output_path)
+            output = output_path
+        return FileResponse(
+            output,
+            media_type=content_type,
+            filename=f"melora-ai-music-restored{extension}",
+            background=BackgroundTask(output.unlink, missing_ok=True),
+            headers={
+                "X-Melora-Operation": "full_mix_music_restoration",
+                "X-Melora-Classification": report["classification"],
+                "X-Melora-Engine": report["engine"],
+                "X-Melora-Model-Revision": report["model_revision"],
+                "X-Melora-Sample-Rate": str(report["sample_rate_hz"]),
+                "X-Melora-Channels": str(report["channels"]),
+            },
+        )
+    except RuntimeError as exc:
+        output.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
         source.unlink(missing_ok=True)
 
