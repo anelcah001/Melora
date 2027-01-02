@@ -123,7 +123,7 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
 
     source = Path(input_path)
     try:
-        client = Client(SPACE_ID, verbose=False)
+        client = Client(SPACE_ID, verbose=False, download_files=tempfile.gettempdir())
         result = client.predict(
             audio_path=handle_file(str(source)),
             prompt=(prompt or DEFAULT_PROMPT)[:500],
@@ -155,7 +155,7 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
     else:
         output_value = audio_result
 
-    if not isinstance(output_value, str):
+    if not isinstance(output_value, (str, Path)):
         raise RuntimeError("SonicMaster returned an unsupported audio result.")
     output_path = Path(output_value)
     if not output_path.is_file():
