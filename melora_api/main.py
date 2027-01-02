@@ -117,8 +117,21 @@ def ai_status() -> dict:
         "engines": [speech],
         "music_restoration": {
             "available": False,
-            "status": "not_integrated",
-            "note": "Music source separation and full-mix restoration are not yet connected.",
+            "status": "candidate_not_integrated",
+            "candidate": "SonicMaster",
+            "note": (
+                "No full-mix music model is installed. SonicMaster is under evaluation; "
+                "its upstream inference currently requires Python 3.13 and a Stable Audio "
+                "Open VAE dependency whose licence/access terms need review."
+            ),
+            "candidate_requirements": {
+                "upstream_python": "3.13",
+                "model_parameters": "0.9B",
+                "checkpoint_tensor_type": "F32",
+                "inference_provider": "not_hosted",
+                "vae_dependency": "stabilityai/stable-audio-open-1.0",
+                "production_approved": False,
+            },
         },
         "video_ai": {
             "available": False,
