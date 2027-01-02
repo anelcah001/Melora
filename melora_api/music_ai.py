@@ -188,8 +188,12 @@ def _restore_via_public_space(input_path: str | Path, prompt: str, model_revisio
         # Gradio downloads and tuple-converted results are temporary; remove them
         # after reading so repeated restorations do not fill the service disk.
         try:
-            output_path.unlink(missing_ok=True)
-        except OSError:
+            temp_root = Path(tempfile.gettempdir()).resolve()
+            resolved_output = output_path.resolve()
+            resolved_source = source.resolve()
+            if resolved_output != resolved_source and resolved_output.is_relative_to(temp_root):
+                output_path.unlink(missing_ok=True)
+        except (OSError, RuntimeError):
             pass
 
 
