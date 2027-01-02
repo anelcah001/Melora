@@ -122,6 +122,8 @@ def test_chunked_video_upload_session_accepts_metadata_and_chunk(tmp_path: Path)
         json={"filename": "clip.mp4", "size": 1024},
     )
     assert response.status_code == 200
+    assert response.json()["max_size"] == 200 * 1024 * 1024
+    assert response.json()["chunk_size"] == 5 * 1024 * 1024
     session_id = response.json()["session_id"]
     chunk = client.post(
         f"/v1/video/upload-sessions/{session_id}/chunks/0",
